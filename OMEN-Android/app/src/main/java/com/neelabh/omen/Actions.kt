@@ -191,18 +191,14 @@ class Actions(private val c: Context) {
         val pm = c.packageManager
         val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { pm.getLaunchIntentForPackage(it) != null } ?: return "WhatsApp is not installed."
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${waNumber(raw)}?text=" + Uri.encode(body))).setPackage(pkg)
-        if (OmenAccess.alive) OmenAccess.arm()
         if (!go(i)) return "I could not open WhatsApp."
-        return if (OmenAccess.alive) "Sending it." else "Message is ready. Press send."
+        return "Message is ready. Press send."
     }
 
     @Suppress("DEPRECATION")
     fun sms(who: String, body: String): String {
         val num = resolveRaw(who) ?: return "I cannot find $who in your contacts."
-        return try {
-            val sm = if (android.os.Build.VERSION.SDK_INT >= 31) c.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
-            sm.sendMultipartTextMessage(num, null, sm.divideMessage(body), null, null)
-            "Message sent to $who."
-        } catch (e: Exception) { "I could not send it." }
+        val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).putExtra("sms_body", body)
+        return if (go(i)) "Message is ready. Press send." else "I could not open the messages app."
     }
 }

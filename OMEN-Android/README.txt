@@ -100,3 +100,7 @@ V16 (built from the uploaded OMEN-final-1 project): cooler UI.
  - Dashboards hub redesigned: pulsing Omen face + colourful gradient tiles with press animation.
  - Chat: new bubbles slide in; the chat box glows blue when listening, violet when thinking, white when speaking; "Dashboards" added to the + menu.
  - The extra ResearchLabActivity in the upload was a simplified duplicate of Pharma Research, was not linked anywhere, and is replaced by the full dashboards, so it is not included.
+
+V17 PLAY PROTECT FRIENDLY: Google Play Protect (Enhanced Fraud Protection) blocks side-loaded apps that ask for risky permissions.
+ Removed: the Accessibility service (WhatsApp auto-press of Send), SEND_SMS and READ_CALL_LOG.
+ Now: WhatsApp and SMS messages open ready to send (you press Send); incoming-call announcements cannot read the caller's number (no call-log permission), but answer/decline by voice still works.

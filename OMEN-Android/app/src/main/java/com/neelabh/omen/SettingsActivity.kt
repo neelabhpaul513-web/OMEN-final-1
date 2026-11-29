@@ -147,12 +147,9 @@ class SettingsActivity : Activity() {
             Triple("Microphone", ok(Manifest.permission.RECORD_AUDIO), ask),
             Triple("Phone: place and answer calls", ok(Manifest.permission.CALL_PHONE) && ok(Manifest.permission.ANSWER_PHONE_CALLS) && ok(Manifest.permission.READ_PHONE_STATE), ask),
             Triple("Contacts", ok(Manifest.permission.READ_CONTACTS), ask),
-            Triple("Call log (caller names)", ok(Manifest.permission.READ_CALL_LOG), ask),
-            Triple("SMS", ok(Manifest.permission.SEND_SMS), ask),
             Triple("Notifications", Build.VERSION.SDK_INT < 33 || ok(Manifest.permission.POST_NOTIFICATIONS), ask),
             Triple("Display over apps (“Hey Omen” panel, Clock alarms, open apps)", Settings.canDrawOverlays(this),
                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }),
-            Triple("WhatsApp auto-send (Accessibility)", OmenAccess.alive, { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }),
             Triple("Battery: unrestricted background use", pm.isIgnoringBatteryOptimizations(packageName),
                 { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
         )
