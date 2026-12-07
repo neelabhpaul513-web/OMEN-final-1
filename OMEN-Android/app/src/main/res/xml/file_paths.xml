@@ -3,4 +3,5 @@
     <cache-path name="camera" path="camera/"/>
     <files-path name="img" path="img/"/>
     <files-path name="photos" path="chat_images/"/>
+    <files-path name="papers" path="papers/"/>
 </paths>

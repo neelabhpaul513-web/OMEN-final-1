@@ -80,6 +80,11 @@ class PharmaDashActivity : DashActivity() {
             g.acts.forEach { text(c, "• " + it.type + " " + Pharma.potency(it.value) + " against " + it.target, 13f, Ui.ACC) }
         }
         val brief = card(results)
+        val st = text(brief, "", 12f, Ui.MUT)
+        button(brief, "Write a full research paper on this topic") {
+            toast("Writing… this takes a few minutes")
+            bg { val r = PaperWriter.write(this, key(), lastQ, 1.0) { p -> ui { st.text = p } }; ui { st.text = "Done."; paperDialog(r) } }
+        }
         button(brief, "Write the full cited AI brief") {
             toast("Writing the brief…")
             bg { val o = Pharma.research(key(), lastQ); ui { showText("Research brief", o.text + "\n\nREFERENCES\n" + o.refs.mapIndexed { i, p -> "${i + 1}. ${p.first}\n${p.second}" }.joinToString("\n")) } }

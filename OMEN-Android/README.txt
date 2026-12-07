@@ -104,3 +104,10 @@ V16 (built from the uploaded OMEN-final-1 project): cooler UI.
 V17 PLAY PROTECT FRIENDLY: Google Play Protect (Enhanced Fraud Protection) blocks side-loaded apps that ask for risky permissions.
  Removed: the Accessibility service (WhatsApp auto-press of Send), SEND_SMS and READ_CALL_LOG.
  Now: WhatsApp and SMS messages open ready to send (you press Send); incoming-call announcements cannot read the caller's number (no call-log permission), but answer/decline by voice still works.
+
+V18:
+ FOLLOW-UP QUESTIONS: under every answer OMEN shows 3 tappable follow-up questions (only the newest set stays). Tap one to ask it. Turn off in Settings > Appearance.
+ RESEARCH PAPER: say or type "write a research paper on <topic>" (also "review article", "literature review", "term paper"; add "detailed" for longer, "short" for shorter).
+  OMEN collects sources (several PubMed queries, ClinicalTrials.gov, openFDA, DailyMed, PubChem, ChEMBL), writes Abstract, Keywords, Introduction, Background, Methods (the real search it ran),
+  Results (clinical evidence, trial landscape, safety/regulatory), Discussion, Limitations, Conclusion, two tables and numbered references, then checks citations.
+  A card appears with Open (.docx) and Share: the Word file is editable. Takes a few minutes (it paces itself around Groq limits). Also a button in Dashboards > Pharma Research.

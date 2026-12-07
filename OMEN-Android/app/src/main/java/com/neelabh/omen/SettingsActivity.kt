@@ -107,6 +107,7 @@ class SettingsActivity : Activity() {
         header("Appearance")
         val look = card(); body.addView(look)
         toggle(look, "Animated wind background", "Black wind-wave video behind the chat. Turn off to save battery.", "wind", true)
+        toggle(look, "Suggest follow-up questions", "Three tappable questions under each answer (uses one small extra request).", "followups", true)
         look.addView(TextView(this).apply { text = "Chat bubble opacity (lower = more transparent)"; textSize = 14f; setTextColor(TXT); setPadding(0, dp(8), 0, 0) })
         look.addView(SeekBar(this).apply {
             max = 80; progress = prefs.getInt("glass", 28)

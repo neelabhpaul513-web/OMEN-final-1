@@ -192,6 +192,14 @@ object Brain {
         return out
     }
 
+    /** Three short follow-up questions a student would likely ask next. */
+    fun followUps(key: String, q: String, a: String): List<String> {
+        val msgs = JSONArray().put(JSONObject().put("role", "user").put("content",
+            "A student asked: \"" + q.take(300) + "\"\nThe answer given (summary): \"" + a.take(700) + "\"\nWrite exactly 3 short, specific follow-up questions the student is likely to ask next. One per line, no numbering, no extra text, each under 12 words."))
+        val raw = txt(chat(key, msgs, null, 120))
+        return raw.lines().map { it.trim().trimStart('-', '*', '•', ' ').replace(Regex("^\\d+[.)]\\s*"), "").trim() }.filter { it.length in 8..110 && it.contains(' ') }.take(3)
+    }
+
     data class Research(val text: String, val refs: List<Pair<String, String>>)
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

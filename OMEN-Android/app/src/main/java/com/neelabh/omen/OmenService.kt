@@ -128,10 +128,10 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
 
     private fun activate() { main.post { if (!MainActivity.visible) overlay.show() } }
 
-    private fun ui(state: String, user: String? = null, reply: String? = null, heard: String? = null, log: Boolean = true) {
+    private fun ui(state: String, user: String? = null, reply: String? = null, heard: String? = null, log: Boolean = true, progress: String? = null) {
         user?.let { ChatLog.add(this, true, it.removePrefix("› ")) }
         if (reply != null && state == "speaking" && log) ChatLog.add(this, false, reply)
-        sendBroadcast(Intent("com.neelabh.omen.UI").setPackage(packageName).putExtra("state", state).putExtra("user", user).putExtra("reply", reply).putExtra("heard", heard))
+        sendBroadcast(Intent("com.neelabh.omen.UI").setPackage(packageName).putExtra("state", state).putExtra("user", user).putExtra("reply", reply).putExtra("heard", heard).putExtra("progress", progress))
         main.post { overlay.update(state, user, reply) }
     }
 
@@ -284,7 +284,33 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         ChatLog.add(this, false, "Searching the web…"); ui("thinking")
-        showResearch(Brain.researchRefs(key, q))
+        val r = Brain.researchRefs(key, q); showResearch(r); followUp(q, r.text)
+    }
+
+    /** Three tappable follow-up questions under the answer (not spoken). */
+    private fun followUp(q: String, a: String) {
+        if (!prefs.getBoolean("followups", true) || a.isBlank()) return
+        val key = prefs.getString("key", "") ?: ""
+        if (key.isBlank()) return
+        try {
+            val f = Brain.followUps(key, q, a)
+            if (f.isNotEmpty()) ChatLog.add(this, false, "\u0002FOLLOW:" + f.joinToString("|"))
+        } catch (e: Exception) { }
+    }
+
+    /** Full research paper on any topic: written section by section, saved as a Word file. */
+    private fun paperFlow(topic: String, q: String) {
+        val key = prefs.getString("key", "") ?: ""
+        if (key.isBlank()) return say("Give me your Groq key in the settings.")
+        HistoryStore.retag(this, "Research paper")
+        ChatLog.add(this, false, "Writing your research paper on $topic. This takes a few minutes. You can leave the app open or switch away…")
+        ui("thinking", progress = "Planning the paper")
+        val r = PaperWriter.write(this, key, topic, PaperWriter.scaleFor(q)) { p -> ui("thinking", progress = p) }
+        val refs = if (r.refs.isEmpty()) "" else "\n\nREFERENCES (retrieved " + Pharma.today() + ")\n" + r.refs.mapIndexed { i, p -> "${i + 1}. ${p.first}\n${p.second}" }.joinToString("\n")
+        ChatLog.add(this, false, r.text.substringBefore("REFERENCES").trim() + refs)
+        r.docx?.let { ChatLog.add(this, false, "\u0003PAPER:" + it + "|" + r.title) }
+        say("Your research paper is ready, with " + (r.sections + 3) + " sections and " + r.refs.size + " references. You can open it from the card.", false)
+        followUp(topic, r.abstractText)
     }
 
     private fun showResearch(r: Brain.Research) {
@@ -297,7 +323,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         ChatLog.add(this, false, "Reading the page…"); ui("thinking")
-        showResearch(Brain.askAboutPage(key, url, task))
+        val r = Brain.askAboutPage(key, url, task); showResearch(r); followUp(task, r.text)
     }
 
     private fun generateImage(prompt: String) {
@@ -323,6 +349,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     private fun pharmaSearch(q: String) {
         val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
+        PaperWriter.topicOf(q)?.let { return paperFlow(it, q) }
         val cmd = Pharma.isCommand(q.trim().lowercase())
         HistoryStore.retag(this, "Pharma research")
         ChatLog.add(this, false, if (cmd) "Running the molecular analysis (PubChem, ChEMBL, RCSB)…" else "Researching the literature (PubMed, ClinicalTrials.gov, openFDA, DailyMed, PubChem, ChEMBL)…"); ui("thinking")
@@ -331,6 +358,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         val refs = if (out.refs.isEmpty()) "" else "\n\nREFERENCES (retrieved " + Pharma.today() + ")\n" + out.refs.mapIndexed { i, p -> "${i + 1}. ${p.first}\n${p.second}" }.joinToString("\n")
         ChatLog.add(this, false, out.text + refs)
         say(out.speak.ifBlank { out.text.take(300) }, false)
+        followUp(q, out.text)
     }
 
     private fun looksLikeQuestion(t: String): Boolean {
@@ -412,6 +440,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         m = Regex("^(?:show|find|get|search|give|display)(?:\\s+me)?(?:\\s+(?:some|a few))?\\s+(?:images?|pictures?|photos?|pics?)\\s+(?:of|for)\\s+(.+)").find(t)
             ?: Regex("^(?:images?|pictures?|photos?|pics?)\\s+(?:of|for)\\s+(.+)").find(t)
         if (m != null) return imageSearch(m.groupValues[1])
+        if (PaperWriter.isRequest(t)) return pharmaSearch(c)
         if (Pharma.isCommand(t)) return pharmaSearch(c)
         m = Regex("^(?:(?:full|detailed|complete|pharma|pharmaceutical|medical|clinical)\\s+)+(?:research|literature review|review|study|report)\\s+(?:on|about|of|for)?\\s*(.+)").find(t)
             ?: Regex("^(?:research|literature review)\\s+(?:on|about|of|for)?\\s*(.+)").find(t)?.takeIf { isPharma(it.groupValues[1]) }
@@ -455,7 +484,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
             out.toString().trim().let { if (it.isNotEmpty()) say(it) }
         } else {
             val a = Brain.clean(Brain.txt(msg)).ifEmpty { "Done." }
-            history.add(q to a); say(a)
+            history.add(q to a); say(a); followUp(q, a)
         }
     }
 

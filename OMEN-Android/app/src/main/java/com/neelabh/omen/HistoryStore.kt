@@ -35,6 +35,7 @@ object HistoryStore {
     fun typeOf(q: String): String {
         val t = q.lowercase().trim()
         return when {
+            Regex("^(?:please )?(?:write|make|create|generate|draft|prepare|compose)\\b.*\\bpaper\\b").containsMatchIn(t) -> "Research paper"
             Regex("^(?:pharma(?:ceutical)? research|medical research|full research|research|literature review|review)\\b").containsMatchIn(t) -> "Pharma research"
             Regex("^(?:show|find|get|search|give|display)(?:\\s+me)?(?:\\s+(?:some|a few))?\\s+(?:images?|pictures?|photos?|pics?)").containsMatchIn(t) -> "Image search"
             Regex("^(?:generate|create|make|draw|paint|render|design)\\b.*\\b(image|picture|logo|poster|wallpaper|illustration|artwork|drawing|painting)|^(imagine|draw|paint)\\s").containsMatchIn(t) -> "Image creation"
@@ -63,6 +64,7 @@ object HistoryStore {
     /** Attaches OMEN's reply to the newest question that has no answer yet. */
     @Synchronized
     fun setAnswer(c: Context, text: String) {
+        if (text.startsWith("\u0002") || text.startsWith("\u0003") || text.startsWith("Writing your research paper")) return
         if (text == "Searching the web…" || text == "Reading the page…" || text == "Searching images…" || text.startsWith("Creating your image") || text.startsWith("Researching the literature") || text.startsWith("Running the molecular")) return
         val a = load(c); if (a.length() == 0) return
         val last = a.getJSONObject(a.length() - 1)

@@ -508,6 +508,59 @@ object Pharma {
         } finally { pool.shutdownNow() }
     }
 
+    fun mixOf(p: List<Paper>): String = mix(p)
+    fun checkCitations(text: String, n: Int): Pair<String, String> = validate(text, n)
+
+    /** More PubMed records for a paper: mechanism, efficacy, safety and review queries not already retrieved. */
+    fun morePapers(topic: String, pq: String, have: List<Paper>): List<Paper> {
+        val seen = have.map { it.pmid }.toSet()
+        val ids = LinkedHashSet<String>()
+        val qs = listOf("($topic) AND (mechanism OR pharmacology OR pharmacokinetics)", "($topic) AND (efficacy OR effectiveness OR outcome)",
+            "($topic) AND (adverse OR safety OR toxicity)", "($topic) AND (review[pt] OR systematic review[pt])")
+        for (q in qs) { try { ids.addAll(esearch(q, 3)) } catch (e: Exception) { } }
+        ids.removeAll(seen)
+        if (ids.isEmpty()) return emptyList()
+        return try { parsePubmed(get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&retmode=xml&id=" + ids.take(8).joinToString(","))) } catch (e: Exception) { emptyList() }
+    }
+
+    class Evid(val n: Int, val kind: String, val text: String, val label: String, val url: String)
+
+    /** Every retrieved source as a numbered, citable item (same numbering in every section of a paper). */
+    fun evidence(g: Gathered, extra: List<Paper>, absLen: Int, labLen: Int): List<Evid> {
+        val date = today(); val out = mutableListOf<Evid>(); var n = 0
+        val all = g.papers + extra.filter { e -> g.papers.none { it.pmid == e.pmid } }
+        for (p in all) {
+            n++
+            out.add(Evid(n, "paper", "PubMed PMID ${p.pmid} (${level(p.types)}), ${p.authors}, ${p.journal} ${p.year}. ${p.title}. ${p.abstract.take(absLen)}",
+                "PMID ${p.pmid} · ${level(p.types)} · ${p.authors}. ${p.title} ${p.journal} ${p.year}.${if (p.doi.isNotEmpty()) " doi:" + p.doi else ""} · retrieved $date", "https://pubmed.ncbi.nlm.nih.gov/${p.pmid}/"))
+        }
+        for (t in g.trials) {
+            n++
+            out.add(Evid(n, "trial", "ClinicalTrials.gov ${t.nct}: ${t.title}. Status ${t.status}; phase ${t.phase}; enrolment ${t.enroll}; sponsor ${t.sponsor}; conditions ${t.conditions}; interventions ${t.interventions}; dates ${t.dates}. Primary outcome: ${t.primary}." + (if (t.results.isNotEmpty()) " Posted result: ${t.results}." else ""),
+                "${t.nct} · ${t.phase.ifBlank { "phase n/a" }} · ${t.status} · ${t.title.take(80)} · retrieved $date", "https://clinicaltrials.gov/study/${t.nct}"))
+        }
+        g.label?.let { l ->
+            n++
+            out.add(Evid(n, "label", "FDA drug label (openFDA), ${l.names}, effective ${l.effective}:\n${l.text.take(labLen)}", "FDA label (openFDA): ${l.names} · effective ${l.effective} · retrieved $date",
+                if (l.setId.isNotEmpty()) "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=${l.setId}" else "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + enc(g.drug)))
+        }
+        if (g.dm.isNotEmpty()) {
+            n++
+            out.add(Evid(n, "dm", "DailyMed official labels: " + g.dm.joinToString("; ") { "${it.title} (published ${it.date})" }, "DailyMed: ${g.dm[0].title.take(70)} · published ${g.dm[0].date} · retrieved $date",
+                "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=${g.dm[0].setId}"))
+        }
+        g.mol?.let { m ->
+            val (score, lines) = admet(m); n++
+            out.add(Evid(n, "mol", "PubChem CID ${m.cid}. ${molBlock(m)}\nRule-based ADMET estimate (not measured data, score $score/100): ${lines.take(6).joinToString(" | ")}", "PubChem CID ${m.cid} · retrieved $date", "https://pubchem.ncbi.nlm.nih.gov/compound/${m.cid}"))
+        }
+        if (g.mech.isNotEmpty() || g.acts.isNotEmpty()) {
+            n++
+            out.add(Evid(n, "chembl", "ChEMBL. Mechanisms: " + g.mech.joinToString("; ") { "${it.action} of ${it.target}: ${it.moa}" } + ". Measured potency: " + g.acts.joinToString("; ") { "${it.type} ${nm(it.value)} vs ${it.target}" },
+                "ChEMBL targets and potency · retrieved $date", g.mech.firstOrNull()?.let { "https://www.ebi.ac.uk/chembl/target_report_card/${it.targetId}/" } ?: "https://www.ebi.ac.uk/chembl/"))
+        }
+        return out
+    }
+
     class MolView(val mol: Mol, val score: Int, val admet: List<String>, val png: String?, val sdf: String?, val is3d: Boolean)
 
     /** Structure viewer data: properties, rule-based ADMET, 2D picture and a 3D conformer when PubChem has one. */

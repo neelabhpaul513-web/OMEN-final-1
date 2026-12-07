@@ -78,6 +78,7 @@ class MainActivity : Activity() {
             view.state = i.getStringExtra("state") ?: view.state
             glow(view.state)
             status.text = stateLabel()
+            i.getStringExtra("progress")?.let { status.text = it.uppercase().take(46) }
             i.getStringExtra("heard")?.let { status.text = "HEARD: " + it.take(40).uppercase() }
             render(); refresh()
         }
@@ -597,7 +598,47 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = if (user) Gravity.END else Gravity.START; topMargin = dp(6) }
     }
 
+    private fun askFollow(q: String) {
+        if (pharmaMode) ChatLog.pendingType = "Pharma research"
+        ChatLog.add(this, true, q); render(); send(q, webMode)
+    }
+
+    private fun followView(t: String): View {
+        val qs = t.removePrefix("\u0002FOLLOW:").split("|").filter { it.isNotBlank() }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; topMargin = dp(6) }
+        }
+        qs.forEach { q ->
+            box.addView(TextView(this).apply {
+                text = "↳  $q"; textSize = 14f; setTextColor(ACC); setPadding(dp(14), dp(9), dp(14), dp(9)); isClickable = true
+                maxWidth = (resources.displayMetrics.widthPixels * 0.82).toInt()
+                background = pill(0x33000000, 0x88A8B8FF.toInt(), 16)
+                setOnClickListener { askFollow(q) }
+            }, lp(WRAP, WRAP).apply { topMargin = dp(6) })
+        }
+        return box
+    }
+
+    private fun paperView(t: String): View {
+        val parts = t.removePrefix("\u0003PAPER:").split("|", limit = 2)
+        val path = parts[0]; val title = parts.getOrElse(1) { "Research paper" }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = pill(glassFill(false), 0xFFFFC14D.toInt(), 18)
+            layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; topMargin = dp(6) }
+        }
+        box.addView(TextView(this).apply { text = "📄  $title"; textSize = 15f; setTextColor(TXT); typeface = android.graphics.Typeface.DEFAULT_BOLD; maxWidth = (resources.displayMetrics.widthPixels * 0.78).toInt() })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(Button(this).apply { text = "Open (.docx)"; isAllCaps = false; setOnClickListener { PaperWriter.open(this@MainActivity, path) } })
+        row.addView(Button(this).apply { text = "Share"; isAllCaps = false; setOnClickListener { PaperWriter.share(this@MainActivity, path) } })
+        box.addView(row)
+        return box
+    }
+
     private fun bubbleView(t: String, user: Boolean): View {
+        if (t.startsWith("\u0002FOLLOW:")) return followView(t)
+        if (t.startsWith("\u0003PAPER:")) return paperView(t)
         if (!t.startsWith("\u0001")) return bubble(t, user)
         val end = t.indexOf('\u0001', 1)
         val head = t.substring(1, end); val cap = t.substring(end + 1)
@@ -632,7 +673,10 @@ class MainActivity : Activity() {
         chat.removeAllViews()
         val items = ChatLog.all(this)
         if (items.isEmpty()) chat.addView(bubble("Say “Hey Omen” from any app once I am awake, or type below. Tap + for photos, files and more.", false))
-        items.forEach { chat.addView(bubbleView(it.second, it.first)) }
+        items.forEachIndexed { idx, m ->
+            if (m.second.startsWith("\u0002") && idx != items.lastIndex) return@forEachIndexed   // only the newest suggestions stay
+            chat.addView(bubbleView(m.second, m.first))
+        }
         val n = chat.childCount
         if (shownCount > n) shownCount = 0
         val from = maxOf(shownCount, n - 3)

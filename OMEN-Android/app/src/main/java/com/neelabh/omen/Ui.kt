@@ -74,6 +74,13 @@ abstract class DashActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(tv) }).setPositiveButton("Close", null).show()
     }
 
+    protected fun paperDialog(r: PaperWriter.Result) {
+        val tv = TextView(this).apply { text = r.text; textSize = 13f; setTextColor(Ui.TXT); setPadding(dp(20), dp(12), dp(20), dp(6)); setTextIsSelectable(true) }
+        val b = android.app.AlertDialog.Builder(this).setTitle(r.title.take(60)).setView(ScrollView(this).apply { addView(tv) }).setNegativeButton("Close", null)
+        r.docx?.let { p -> b.setPositiveButton("Open .docx") { _, _ -> PaperWriter.open(this, p) }.setNeutralButton("Share") { _, _ -> PaperWriter.share(this, p) } }
+        b.show()
+    }
+
     protected fun section(parent: ViewGroup, t: String) = parent.addView(TextView(this).apply { text = t.uppercase(); textSize = 12f; letterSpacing = 0.12f; setTextColor(Ui.MUT); setPadding(0, dp(4), 0, dp(6)) })
 
     protected fun text(parent: ViewGroup, t: String, size: Float = 15f, color: Int = Ui.TXT, bold: Boolean = false): TextView {
