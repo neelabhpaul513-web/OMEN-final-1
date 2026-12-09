@@ -45,7 +45,7 @@ abstract class DashActivity : Activity() {
     protected fun dp(v: Int) = Ui.dp(this, v)
     protected fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
     protected fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-    protected fun key(): String = getSharedPreferences("omen", MODE_PRIVATE).getString("key", "") ?: ""
+    protected fun key(): String = Access.key(this)
     protected fun ui(f: () -> Unit) = runOnUiThread { f() }
     protected fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Exception) { runOnUiThread { toast("Error: " + (e.message ?: e.javaClass.simpleName)) } } }.start()
     protected fun openUrl(u: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (e: Exception) { toast("No browser found") } }

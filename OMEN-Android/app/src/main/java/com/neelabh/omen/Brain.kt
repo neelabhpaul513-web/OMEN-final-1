@@ -21,9 +21,10 @@ object Brain {
         "openai/gpt-oss-20b", "qwen/qwen3-32b", "llama-3.1-8b-instant")
 
     private fun http(method: String, path: String, key: String, body: JSONObject?): JSONObject {
-        val c = URL(BASE + path).openConnection() as HttpURLConnection
+        val proxy = key == Access.PROXY_MARK
+        val c = URL((if (proxy) Config.PROXY_URL.trimEnd('/') + "/openai/v1" else BASE) + path).openConnection() as HttpURLConnection
         c.requestMethod = method; c.connectTimeout = 15000; c.readTimeout = 60000
-        c.setRequestProperty("Authorization", "Bearer $key")
+        if (proxy) c.setRequestProperty("X-OMEN-Token", Config.APP_TOKEN) else c.setRequestProperty("Authorization", "Bearer $key")
         c.setRequestProperty("User-Agent", "OMEN/1.0")
         if (body != null) {
             c.doOutput = true; c.setRequestProperty("Content-Type", "application/json")

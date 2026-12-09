@@ -1,0 +1,24 @@
+OMEN FREE SERVICE: one-time setup (about 10 minutes, free)
+Goal: new users can use OMEN without any key. Your Groq key stays on a Cloudflare server and is never inside the app.
+
+1) Make a NEW Groq key at console.groq.com (the old one was pasted in a chat; delete it there).
+2) Create a free account at cloudflare.com. Open Workers & Pages > Create > Create Worker. Name it omen-proxy. Deploy.
+3) Click Edit code. Delete everything. Paste the whole of omen-proxy/worker.js. Click Deploy.
+4) Worker > Settings > Variables and Secrets > Add:
+     GROQ_KEY  (type: Secret)  = your new Groq key
+     APP_TOKEN (type: Secret)  = any long random text you invent, e.g. 40 random letters and digits
+   Deploy again.
+5) Open your worker address (https://omen-proxy.YOURNAME.workers.dev) in a browser. You should see {"ok":true,"service":"omen-proxy"}.
+6) On GitHub open app/src/main/java/com/neelabh/omen/Config.kt, click the pencil, and set:
+     const val PROXY_URL = "https://omen-proxy.YOURNAME.workers.dev"
+     const val APP_TOKEN = "the same random text from step 4"
+   Commit. Let Actions build, then install from the releases link.
+7) Test on a phone with no key saved: ask OMEN a question. Settings will say the free service is built in.
+
+What it does: the app sends chat requests to your worker; the worker adds your key, caps max_tokens at 2000, allows only the chat and models endpoints, and limits each connection to 40 requests per minute and 400 per day.
+
+Honest limits:
+- Everyone shares ONE Groq account's free quota (30 requests/minute, daily token caps). Many users or long research papers can use it up; then the app shows a limit message until it resets. Users can add their own key for their own quota.
+- APP_TOKEN is inside the APK, so a determined person can extract it. It stops casual misuse only. The per-connection limits are best-effort.
+- Keep your Groq account on the free tier (no billing) so the worst case is a used-up quota, not a bill.
+- Check Groq's terms before sharing the app widely. For friends and classmates it is the normal pattern.

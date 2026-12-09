@@ -111,3 +111,5 @@ V18:
   OMEN collects sources (several PubMed queries, ClinicalTrials.gov, openFDA, DailyMed, PubChem, ChEMBL), writes Abstract, Keywords, Introduction, Background, Methods (the real search it ran),
   Results (clinical evidence, trial landscape, safety/regulatory), Discussion, Limitations, Conclusion, two tables and numbered references, then checks citations.
   A card appears with Open (.docx) and Share: the Word file is editable. Takes a few minutes (it paces itself around Groq limits). Also a button in Dashboards > Pharma Research.
+
+V19: FREE SERVICE FOR NEW USERS. With Config.PROXY_URL set (see omen-proxy/SETUP.txt) the app works with no key; a personal key in Settings overrides it. Leave PROXY_URL empty to keep the old key-only behaviour.

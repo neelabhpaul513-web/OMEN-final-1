@@ -66,7 +66,8 @@ class SettingsActivity : Activity() {
         // --- AI ---
         header("AI brain (Groq)")
         val ai = card(); body.addView(ai)
-        val key = EditText(this).apply { hint = "Groq API key (gsk_...)"; setText(prefs.getString("key", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT) }
+        text(ai, if (Config.PROXY_URL.isNotBlank()) "Free service is built in, so no key is needed. Add your own Groq key below only if you want your own, higher limits." else "Add your free Groq key below (console.groq.com).", 12f, MUT)
+        val key = EditText(this).apply { hint = if (Config.PROXY_URL.isNotBlank()) "Your own Groq key (optional)" else "Groq API key (gsk_...)"; setText(prefs.getString("key", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT) }
         ai.addView(key)
         button(ai, "Save and test key") {
             val k = key.text.toString().trim(); prefs.edit().putString("key", k).apply()

@@ -186,7 +186,7 @@ class MainActivity : Activity() {
         buildDrawer(root)
         setContentView(root)
         setWebMode(false); updateAction(); render(); refresh()
-        if (prefs.getString("key", "").isNullOrBlank()) { toast("Add your Groq key in Settings"); startActivity(Intent(this, SettingsActivity::class.java)) }
+        if (Access.key(this@MainActivity).isBlank()) { toast("Add your Groq key in Settings"); startActivity(Intent(this, SettingsActivity::class.java)) }
         handleIntent(intent)
     }
 
@@ -530,7 +530,7 @@ class MainActivity : Activity() {
     }
 
     private fun sendPhotos(mode: String, typed: String) {
-        val key = prefs.getString("key", "") ?: ""
+        val key = Access.key(this@MainActivity)
         if (key.isBlank()) { toast("Add your Groq key in Settings first"); return }
         val files = pendingImages.toList(); val docs = pendingDocs.toList()
         if (files.isEmpty()) return
@@ -556,7 +556,7 @@ class MainActivity : Activity() {
     }
 
     private fun sendDocs(mode: String, typed: String) {
-        val key = prefs.getString("key", "") ?: ""
+        val key = Access.key(this@MainActivity)
         if (key.isBlank()) { toast("Add your Groq key in Settings first"); return }
         val docs = pendingDocs.toList()
         if (docs.isEmpty()) return
