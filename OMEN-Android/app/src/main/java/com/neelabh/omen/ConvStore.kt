@@ -91,11 +91,15 @@ object ConvStore {
         a.put(JSONObject().put("u", user).put("t", text))
         val out = if (a.length() > MAX_MSGS) { val o = JSONArray(); for (i in a.length() - MAX_MSGS until a.length()) o.put(a.get(i)); o } else a
         try { convFile(c, id).writeText(out.toString()) } catch (e: Exception) { }
-        val ix = readIdx(c); var entry: JSONObject? = null
-        for (i in 0 until ix.length()) if (ix.getJSONObject(i).optString("id") == id) { entry = ix.getJSONObject(i); break }
+        val ix = readIdx(c)
+        var found: JSONObject? = null
+        for (i in 0 until ix.length()) if (ix.getJSONObject(i).optString("id") == id) { found = ix.getJSONObject(i); break }
         val now = System.currentTimeMillis()
-        if (entry == null) { entry = JSONObject().put("id", id).put("t", now).put("ty", type ?: "Chat").put("q", "").put("p", ""); ix.put(entry) }
-        entry.put("u", now).put("n", out.length())
+        val entry: JSONObject = found ?: JSONObject().also { n ->
+            n.put("id", id); n.put("t", now); n.put("ty", type ?: "Chat"); n.put("q", ""); n.put("p", "")
+            ix.put(n)
+        }
+        entry.put("u", now); entry.put("n", out.length())
         if (user && entry.optString("q").isEmpty()) {
             val q = plain(text); entry.put("q", q.take(500)); entry.put("ty", type ?: HistoryStore.typeOf(q))
         }
