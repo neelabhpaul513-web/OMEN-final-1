@@ -108,7 +108,7 @@ class SettingsActivity : Activity() {
         val look = card(); body.addView(look)
         toggle(look, "Animated wind background", "Black wind-wave video behind the chat. Turn off to save battery.", "wind", true)
         toggle(look, "Suggest follow-up questions", "Three tappable questions under each answer (uses one small extra request).", "followups", true)
-        toggle(look, "New chat for every question", "Each question opens its own saved chat in History. Turn off to keep talking in one chat.", "newchat", true)
+        toggle(look, "New chat for every question", "Off (default): follow-up questions continue in the same chat; use New chat for a fresh one. On: every question opens its own chat.", "newchat", false)
         look.addView(TextView(this).apply { text = "Chat bubble opacity (lower = more transparent)"; textSize = 14f; setTextColor(TXT); setPadding(0, dp(8), 0, 0) })
         look.addView(SeekBar(this).apply {
             max = 80; progress = prefs.getInt("glass", 28)

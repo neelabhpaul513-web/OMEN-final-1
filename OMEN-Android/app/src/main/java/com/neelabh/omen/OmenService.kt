@@ -49,7 +49,6 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     private var typedMode = false
     private val pending = mutableListOf<Pair<String, Boolean>>()
     private val history = mutableListOf<Pair<String, String>>()
-    private var ctxChat: String? = "?"
     private val wake = Regex("\\b(omen|oman|owen|ohmen|o men|oh men|amen|omin|omn|ommen|aumen|ooman|aman|amaan|ahmen|aaman|ohman|(?:hey|hi|ok|okay) (?:women|woman)|^(?:women|woman))\\b")
     private val cmdVerb = Regex("^(open|launch|call|dial|phone|set|search|look up|google|research|message|whatsapp|text|sms|timer|alarm|remind|show|play|pause|resume|next|skip|navigate|directions|flashlight|torch|volume|mute|unmute|note|take a note|read|generate|create|make|draw|imagine|goodbye|answer|decline|what|who|when|where|why|how|tell|weather|news|find)\\b")
     @Volatile private var lastCb = 0L
@@ -457,9 +456,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
 
     /** The assistant remembers only the chat that is open: switching chats swaps its memory. */
     private fun syncContext() {
-        val id = ConvStore.currentId(this)
-        if (id == ctxChat) return
-        ctxChat = id; history.clear(); history.addAll(ConvStore.pairs(this))
+        history.clear(); history.addAll(ConvStore.pairs(this))   // rebuilt from the open chat every time
     }
 
     private fun ai(q: String) {

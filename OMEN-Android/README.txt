@@ -118,3 +118,6 @@ V20: CHATS. Every question opens its own chat screen, saved in History until you
  - Follow-up chips stay in the same chat. Commands (alarms, calls, torch...) do not open a new chat.
  - Delete: long-press a chat in the side menu, or Delete in History, or Settings > Delete current chat / Delete ALL.
  - Earlier questions from before this update are converted into saved chats on first start.
+
+V21: follow-up questions now stay in the SAME chat (the assistant remembers the whole chat, including photo and document answers).
+ A new chat starts only when you tap "New chat" in the side menu, or use "Ask again". Settings > "New chat for every question" is OFF by default; turn it on for one chat per question.

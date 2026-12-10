@@ -139,7 +139,7 @@ object ConvStore {
         val out = mutableListOf<Pair<String, String>>()
         var q: String? = null
         for ((user, t) in messages(c)) {
-            if (user) { q = if (t.startsWith("\u0001")) null else t }
+            if (user) { q = if (t.startsWith("\u0001")) "[attachment] " + plain(t) else t }
             else if (q != null && !t.startsWith("\u0001") && !t.startsWith("\u0002") && !t.startsWith("\u0003") && !statusLine(t)) { out.add(q to t.take(600)); q = null }
         }
         return out.takeLast(8)
