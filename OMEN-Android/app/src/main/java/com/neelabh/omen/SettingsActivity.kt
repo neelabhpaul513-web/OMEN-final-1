@@ -110,7 +110,7 @@ class SettingsActivity : Activity() {
         val pk = EditText(this).apply { hint = "Pollinations key (optional)"; setText(prefs.getString("pollkey", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
         imgc.addView(pk)
         button(imgc, "Save image key") { prefs.edit().putString("pollkey", pk.text.toString().trim()).apply(); toast(if (pk.text.toString().isBlank()) "Image key removed" else "Image key saved") }
-        button(imgc, "Get a free key (enter.pollinations.ai)") { openUrl("https://enter.pollinations.ai") }
+        button(imgc, "Get a free key (enter.pollinations.ai)") { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://enter.pollinations.ai"))) } catch (e: Exception) { toast("No browser found") } }
         button(imgc, "Test image key") {
             val k = pk.text.toString().trim()
             if (k.isEmpty()) toast("Paste a key first") else Thread { val msg = ImageStudio.testKey(k); runOnUiThread { toast(msg) } }.start()
