@@ -29,7 +29,7 @@ object ConvStore {
     }
 
     private fun statusLine(t: String) = t == "Searching the web…" || t == "Reading the page…" || t == "Searching images…" ||
-        t.startsWith("Creating your image") || t.startsWith("Researching the literature") || t.startsWith("Running the molecular") || t.startsWith("Writing your research paper")
+        t.startsWith("Creating your image") || t.startsWith("Researching the literature") || t.startsWith("Running the molecular") || t.startsWith("Writing your research paper") || t.startsWith("Making your")
 
     /** Readable text of a message (photo and document messages become their caption or file names). */
     fun plain(text: String): String {
@@ -121,6 +121,24 @@ object ConvStore {
         return (0 until a.length()).map { a.getJSONObject(it) }
             .map { o -> Conv(o.optString("id"), o.optLong("t"), o.optLong("u", o.optLong("t")), o.optInt("n"), o.optString("ty", "Chat"), o.optString("q"), o.optString("p")) }
             .filter { it.id.isNotEmpty() && it.q.isNotEmpty() }.sortedByDescending { it.u }
+    }
+
+    /** The newest question and answer of the open chat, with the full answer text (used to turn an answer into a file). */
+    @Synchronized
+    fun lastAnswerFull(c: Context): Pair<String, String>? {
+        val m = messages(c)
+        var i = m.size - 1
+        while (i >= 0) {
+            val (user, t) = m[i]
+            if (!user && t.length > 20 && !t.startsWith("\u0001") && !t.startsWith("\u0002") && !t.startsWith("\u0003") && !statusLine(t) && !t.startsWith("File ready:")) {
+                var j = i - 1
+                var q = ""
+                while (j >= 0) { if (m[j].first) { q = plain(m[j].second); break }; j-- }
+                return Pair(q, t)
+            }
+            i--
+        }
+        return null
     }
 
     @Synchronized

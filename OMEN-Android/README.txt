@@ -121,3 +121,9 @@ V20: CHATS. Every question opens its own chat screen, saved in History until you
 
 V21: follow-up questions now stay in the SAME chat (the assistant remembers the whole chat, including photo and document answers).
  A new chat starts only when you tap "New chat" in the side menu, or use "Ask again". Settings > "New chat for every question" is OFF by default; turn it on for one chat per question.
+
+V22: FILES. Ask OMEN to make a PDF, Word document (.docx), PowerPoint (.pptx) or Excel sheet (.xlsx):
+ "make a presentation on antibiotics", "make an excel sheet of lab stock", "make a pdf about vitamins", "make a word document about gout".
+ "make a docx file" / "convert this to pdf" with no topic turns the last answer in the chat into a file.
+ "write a research paper on X as a pdf" gives the cited Word paper and a PDF copy.
+ The file appears as a card: Open, Share, Save (to Downloads/OMEN). Files are built on the phone; only the content writing uses the AI.

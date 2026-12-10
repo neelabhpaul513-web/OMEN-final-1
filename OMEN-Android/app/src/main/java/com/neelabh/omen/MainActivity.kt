@@ -653,10 +653,14 @@ class MainActivity : Activity() {
             background = pill(glassFill(false), 0xFFFFC14D.toInt(), 18)
             layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; topMargin = dp(6) }
         }
-        box.addView(TextView(this).apply { text = "📄  $title"; textSize = 15f; setTextColor(TXT); typeface = android.graphics.Typeface.DEFAULT_BOLD; maxWidth = (resources.displayMetrics.widthPixels * 0.78).toInt() })
+        box.addView(TextView(this).apply { text = (when (path.substringAfterLast('.').lowercase()) { "pdf" -> "📕"; "pptx" -> "📊"; "xlsx" -> "📗"; else -> "📄" }) + "  " + title; textSize = 15f; setTextColor(TXT); typeface = android.graphics.Typeface.DEFAULT_BOLD; maxWidth = (resources.displayMetrics.widthPixels * 0.78).toInt() })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this).apply { text = "Open (.docx)"; isAllCaps = false; setOnClickListener { PaperWriter.open(this@MainActivity, path) } })
+        row.addView(Button(this).apply { text = "Open"; isAllCaps = false; setOnClickListener { PaperWriter.open(this@MainActivity, path) } })
         row.addView(Button(this).apply { text = "Share"; isAllCaps = false; setOnClickListener { PaperWriter.share(this@MainActivity, path) } })
+        row.addView(Button(this).apply {
+            text = "Save"; isAllCaps = false
+            setOnClickListener { toast(if (PaperWriter.saveToDownloads(this@MainActivity, path)) "Saved to Downloads/OMEN" else "Could not save here. Use Share.") }
+        })
         box.addView(row)
         return box
     }

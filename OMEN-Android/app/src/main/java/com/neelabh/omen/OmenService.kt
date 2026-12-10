@@ -299,7 +299,8 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     }
 
     /** Full research paper on any topic: written section by section, saved as a Word file. */
-    private fun paperFlow(topic: String, q: String) {
+    private fun paperFlow(rawTopic: String, q: String) {
+        val topic = FileMaker.stripFormat(rawTopic)
         val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         HistoryStore.retag(this, "Research paper")
@@ -309,8 +310,23 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         val refs = if (r.refs.isEmpty()) "" else "\n\nREFERENCES (retrieved " + Pharma.today() + ")\n" + r.refs.mapIndexed { i, p -> "${i + 1}. ${p.first}\n${p.second}" }.joinToString("\n")
         ChatLog.add(this, false, r.text.substringBefore("REFERENCES").trim() + refs)
         r.docx?.let { ChatLog.add(this, false, "\u0003PAPER:" + it + "|" + r.title) }
+        if (FileMaker.wantsPdf(q)) FileMaker.pdfFromText(this, r.title, r.text.substringBefore("REFERENCES").trim() + refs)?.let { ChatLog.add(this, false, "\u0003PAPER:" + it + "|" + r.title + " (PDF)") }
         say("Your research paper is ready, with " + (r.sections + 3) + " sections and " + r.refs.size + " references. You can open it from the card.", false)
         followUp(topic, r.abstractText)
+    }
+
+    /** "Make a PDF / Word document / presentation / Excel sheet": built on the phone and offered as a card. */
+    private fun fileFlow(req: FileMaker.Req, q: String) {
+        val key = prefs.getString("key", "") ?: ""
+        val needsAi = req.topic.isNotBlank() || (req.kind != "pdf" && req.kind != "docx")
+        if (needsAi && key.isBlank()) return say("Give me your Groq key in the settings.")
+        val label = FileMaker.label(req.kind)
+        ChatLog.add(this, false, "Making your $label…")
+        ui("thinking", progress = "Making your $label")
+        val r = FileMaker.create(this, key, req, ConvStore.lastAnswerFull(this)) { p -> ui("thinking", progress = p) }
+        ChatLog.add(this, false, r.summary)
+        r.path?.let { ChatLog.add(this, false, "\u0003PAPER:" + it + "|" + r.title) }
+        say(r.speak, false)
     }
 
     private fun showResearch(r: Brain.Research) {
@@ -349,6 +365,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     private fun pharmaSearch(q: String) {
         val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
+        FileMaker.parse(q)?.let { return if (it.paper) paperFlow(it.topic, q) else fileFlow(it, q) }
         PaperWriter.topicOf(q)?.let { return paperFlow(it, q) }
         val cmd = Pharma.isCommand(q.trim().lowercase())
         HistoryStore.retag(this, "Pharma research")
@@ -440,6 +457,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         m = Regex("^(?:show|find|get|search|give|display)(?:\\s+me)?(?:\\s+(?:some|a few))?\\s+(?:images?|pictures?|photos?|pics?)\\s+(?:of|for)\\s+(.+)").find(t)
             ?: Regex("^(?:images?|pictures?|photos?|pics?)\\s+(?:of|for)\\s+(.+)").find(t)
         if (m != null) return imageSearch(m.groupValues[1])
+        FileMaker.parse(c)?.let { return if (it.paper) paperFlow(it.topic, c) else fileFlow(it, c) }
         if (PaperWriter.isRequest(t)) return pharmaSearch(c)
         if (Pharma.isCommand(t)) return pharmaSearch(c)
         m = Regex("^(?:(?:full|detailed|complete|pharma|pharmaceutical|medical|clinical)\\s+)+(?:research|literature review|review|study|report)\\s+(?:on|about|of|for)?\\s*(.+)").find(t)

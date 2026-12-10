@@ -25,7 +25,7 @@ class HistoryActivity : Activity() {
     private val TXT = 0xFFEDEBE6.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-    private val TYPES = listOf("All", "Research paper", "Pharma research", "Web search", "Image search", "Image creation", "Photo search", "Photo", "Document", "Chat", "Command")
+    private val TYPES = listOf("All", "Research paper", "Pharma research", "Web search", "Image search", "Image creation", "Photo search", "Photo", "Document", "File", "Chat", "Command")
     private var all = listOf<ConvStore.Conv>()
     private var filterType = "All"
     private var query = ""
@@ -40,7 +40,7 @@ class HistoryActivity : Activity() {
     private fun pill(fill: Int, stroke: Int, r: Int) = GradientDrawable().apply { cornerRadius = dp(r).toFloat(); setColor(fill); setStroke(dp(1), stroke) }
     private fun typeColor(t: String) = when (t) {
         "Pharma research" -> 0xFFFF7A90.toInt(); "Research paper" -> 0xFFFFC14D.toInt(); "Web search" -> 0xFF5C8DFF.toInt(); "Image search" -> 0xFF8A6CFF.toInt(); "Image creation" -> 0xFFC76CFF.toInt()
-        "Photo search", "Photo" -> 0xFF3CC9A8.toInt(); "Document" -> 0xFFE0A93C.toInt(); "Command" -> 0xFF9A9AA2.toInt(); else -> 0xFF6C7BD8.toInt()
+        "Photo search", "Photo" -> 0xFF3CC9A8.toInt(); "Document" -> 0xFFE0A93C.toInt(); "Command" -> 0xFF9A9AA2.toInt(); "File" -> 0xFF4DD0E1.toInt(); else -> 0xFF6C7BD8.toInt()
     }
 
     private fun dayLabel(t: Long): String {

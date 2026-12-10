@@ -19,7 +19,7 @@ object ChatLog {
         var forced: String? = null
         if (user) {
             val per = c.getSharedPreferences("omen", Context.MODE_PRIVATE).getBoolean("newchat", false)
-            val isCommand = pendingType.isEmpty() && HistoryStore.typeOf(ConvStore.plain(text)) == "Command"
+            val isCommand = pendingType.isEmpty() && HistoryStore.typeOf(ConvStore.plain(text)).let { it == "Command" || it == "File" }
             if (per && !continueNext && !isCommand && ConvStore.hasUserMessage(c)) ConvStore.newChat(c)   // every question gets its own chat
             continueNext = false
             forced = if (pendingType.isNotEmpty()) pendingType else null

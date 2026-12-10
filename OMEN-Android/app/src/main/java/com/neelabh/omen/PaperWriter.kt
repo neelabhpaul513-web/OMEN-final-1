@@ -1,7 +1,11 @@
 package com.neelabh.omen
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.json.JSONArray
@@ -165,17 +169,40 @@ object PaperWriter {
         f.path
     } catch (e: Exception) { null }
 
+    fun mimeOf(p: String): String = when (p.substringAfterLast('.').lowercase()) {
+        "pdf" -> "application/pdf"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else -> MIME
+    }
+
+    /** Copies a made file into the phone's Downloads/OMEN folder so it can be found in any file manager. */
+    fun saveToDownloads(c: Context, path: String): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        return try {
+            val f = File(path)
+            val v = ContentValues()
+            v.put(MediaStore.Downloads.DISPLAY_NAME, f.name)
+            v.put(MediaStore.Downloads.MIME_TYPE, mimeOf(path))
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/OMEN")
+            val uri = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
+            val out = c.contentResolver.openOutputStream(uri) ?: return false
+            out.use { o -> f.inputStream().use { i -> i.copyTo(o) } }
+            true
+        } catch (e: Exception) { false }
+    }
+
     fun open(c: Context, path: String) {
         try {
             val uri = FileProvider.getUriForFile(c, c.packageName + ".fileprovider", File(path))
-            c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, MIME).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) { Toast.makeText(c, "No app can open .docx. Use Share and open it in Word or Google Docs.", Toast.LENGTH_LONG).show() }
+            c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeOf(path)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { Toast.makeText(c, "No app can open this file. Use Share and open it in a compatible app.", Toast.LENGTH_LONG).show() }
     }
 
     fun share(c: Context, path: String) {
         try {
             val uri = FileProvider.getUriForFile(c, c.packageName + ".fileprovider", File(path))
-            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share paper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mimeOf(path)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share paper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) { Toast.makeText(c, "Could not share the paper", Toast.LENGTH_LONG).show() }
     }
 }
