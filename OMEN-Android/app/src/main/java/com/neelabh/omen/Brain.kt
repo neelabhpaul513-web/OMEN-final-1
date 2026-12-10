@@ -290,18 +290,8 @@ object Brain {
         return Research(clean(txt(chat(key, msgs, null, 700))), listOf(url to url))
     }
 
-    /** Free AI image generation (Pollinations). Returns the saved file path. */
-    fun generateImage(c: Context, prompt: String): String {
-        val url = "https://image.pollinations.ai/prompt/" + enc(prompt).replace("+", "%20") + "?width=1024&height=1024&nologo=true&seed=" + (System.currentTimeMillis() % 100000)
-        val con = URL(url).openConnection() as HttpURLConnection
-        con.setRequestProperty("User-Agent", "OMEN/1.0"); con.connectTimeout = 20000; con.readTimeout = 120000
-        if (con.responseCode !in 200..299 || !(con.contentType ?: "").startsWith("image")) throw Exception("The image service is busy. Try again in a moment")
-        val dir = File(c.filesDir, "img"); dir.mkdirs()
-        val f = File(dir, "gen${System.currentTimeMillis()}.jpg")
-        con.inputStream.use { ins -> f.outputStream().use { ins.copyTo(it) } }
-        if (f.length() < 5000) { f.delete(); throw Exception("The image service returned nothing") }
-        return f.path
-    }
+    /** Picture creation (see ImageStudio). Returns the saved file path. */
+    fun generateImage(c: Context, prompt: String): String = ImageStudio.quick(c, prompt)
 
     // ---------------- Pharmaceutical / medical research ----------------
     data class Paper(val pmid: String, val title: String, val journal: String, val year: String, val abstract: String)

@@ -342,12 +342,23 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         val r = Brain.askAboutPage(key, url, task); showResearch(r); followUp(task, r.text)
     }
 
-    private fun generateImage(prompt: String) {
-        ChatLog.add(this, false, "Creating your image… this can take up to a minute."); ui("thinking")
-        val path = Brain.generateImage(this, prompt)
-        GalleryStore.add(this, path, prompt)
-        ChatLog.add(this, false, "\u0001IMG:$path\u0001$prompt")
-        say("Your image is ready.", false)
+    /** mode 0 = new picture, 1 = change the last picture (or another variation), 2 = redraw from an edited description. */
+    private fun generateImage(request: String, mode: Int = 0) {
+        val groq = prefs.getString("key", "") ?: ""
+        ChatLog.add(this, false, "Creating your image… this can take up to a minute.")
+        ui("thinking", progress = "Improving your prompt")
+        val r = ImageStudio.create(this, groq, request, mode, if (mode == 0) null else ConvStore.lastImageMeta(this)) { p -> ui("thinking", progress = p) }
+        if (r.refused || r.paths.isEmpty()) { ChatLog.add(this, false, r.message); return say(r.message, false) }
+        r.paths.forEach { GalleryStore.add(this, it, r.plan.prompt) }
+        var caption = r.plan.title
+        if (!r.keyed && !prefs.getBoolean("img_tip", false)) {
+            prefs.edit().putBoolean("img_tip", true).apply()
+            caption += "\n\nTip: free pictures are small and carry a logo. Add a free Pollinations key in Settings > Image creation for bigger, logo-free pictures, variations and better models."
+        }
+        ChatLog.add(this, false, "\u0001GEN:" + r.paths.joinToString("|") + "\u0001" + caption)
+        ChatLog.add(this, false, "\u0004IMG:" + r.meta.toString())
+        ChatLog.add(this, false, "\u0002FOLLOW:" + ImageStudio.chips(r.plan.aspect))
+        say(if (r.paths.size > 1) "Your images are ready." else "Your image is ready.", false)
     }
 
     private fun imageSearch(q: String) {
@@ -451,6 +462,8 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
             val sms = Regex("^(text|sms)\\b").containsMatchIn(t)
             return say(if (sms) act.sms(m.groupValues[1], m.groupValues[2]) else act.whatsapp(m.groupValues[1], m.groupValues[2]))
         }
+        if (c.startsWith("Redraw with this prompt:")) return generateImage(c.substringAfter(":").trim(), 2)
+        if (ImageStudio.isEditRequest(c) && ConvStore.imageEditContext(this)) return generateImage(c, 1)
         m = Regex("^(?:generate|create|make|draw|paint|render|design)(?:\\s+me)?(?:\\s+an?)?\\s+(?:image|picture|photo|logo|poster|wallpaper|illustration|artwork|drawing|painting)\\s*(?:of|for|showing|with|about)?\\s*(.+)").find(t)
             ?: Regex("^(?:imagine|draw|paint)\\s+(.+)").find(t)
         if (m != null) return generateImage(m.groupValues[1])

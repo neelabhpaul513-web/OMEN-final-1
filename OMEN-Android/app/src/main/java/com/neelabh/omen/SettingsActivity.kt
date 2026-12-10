@@ -103,6 +103,38 @@ class SettingsActivity : Activity() {
         toggle(voice, "Smart wake", "Clear commands like “open YouTube” work without saying Omen.", "smart", true)
         toggle(voice, "Speak replies to typed messages", "Voice commands are always answered aloud.", "voice", true)
 
+        // --- pictures ---
+        header("Image creation")
+        val imgc = card(); body.addView(imgc)
+        note(imgc, "Free mode uses a shared service: pictures up to 768 px with a small logo, one picture about every 45 seconds. A free Pollinations key (enter.pollinations.ai) unlocks bigger logo-free pictures, several variations and better models. The key stays on this phone.")
+        val pk = EditText(this).apply { hint = "Pollinations key (optional)"; setText(prefs.getString("pollkey", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        imgc.addView(pk)
+        button(imgc, "Save image key") { prefs.edit().putString("pollkey", pk.text.toString().trim()).apply(); toast(if (pk.text.toString().isBlank()) "Image key removed" else "Image key saved") }
+        button(imgc, "Get a free key (enter.pollinations.ai)") { openUrl("https://enter.pollinations.ai") }
+        button(imgc, "Test image key") {
+            val k = pk.text.toString().trim()
+            if (k.isEmpty()) toast("Paste a key first") else Thread { val msg = ImageStudio.testKey(k); runOnUiThread { toast(msg) } }.start()
+        }
+        val modelBtn = Button(this).apply { isAllCaps = false }
+        fun refreshModel() { modelBtn.text = "Image model: " + ImageStudio.label(prefs.getString("imgmodel", "auto") ?: "auto") }
+        refreshModel()
+        modelBtn.setOnClickListener {
+            toast("Loading models…")
+            Thread {
+                val names = listOf("auto") + ImageStudio.models(this)
+                runOnUiThread {
+                    android.app.AlertDialog.Builder(this).setTitle("Image model").setItems(names.map { ImageStudio.label(it) }.toTypedArray()) { _, i -> prefs.edit().putString("imgmodel", names[i]).apply(); refreshModel() }.show()
+                }
+            }.start()
+        }
+        imgc.addView(modelBtn)
+        val nBtn = Button(this).apply { isAllCaps = false }
+        fun refreshN() { nBtn.text = "Variations per request: " + prefs.getInt("imgn", 2) + " (needs a key)" }
+        refreshN()
+        nBtn.setOnClickListener { prefs.edit().putInt("imgn", prefs.getInt("imgn", 2) % 4 + 1).apply(); refreshN() }
+        imgc.addView(nBtn)
+        toggle(imgc, "Improve my prompts automatically", "OMEN rewrites a short request into a detailed picture description first, the way ChatGPT and Gemini do (uses one small extra request).", "imgenhance", true)
+
         // --- appearance ---
         header("Appearance")
         val look = card(); body.addView(look)

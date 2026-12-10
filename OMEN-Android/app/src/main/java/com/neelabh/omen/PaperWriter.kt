@@ -171,6 +171,8 @@ object PaperWriter {
 
     fun mimeOf(p: String): String = when (p.substringAfterLast('.').lowercase()) {
         "pdf" -> "application/pdf"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
         "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         else -> MIME

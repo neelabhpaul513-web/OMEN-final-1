@@ -645,6 +645,67 @@ class MainActivity : Activity() {
         return box
     }
 
+    private fun genImage(path: String, widthPx: Int): ImageView = ImageView(this).apply {
+        setImageBitmap(decode(path, widthPx * 2))
+        adjustViewBounds = true
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        setOnClickListener { showFull(path) }
+    }
+
+    /** A picture made by OMEN: shown at its real shape (not cropped), one or two per row. */
+    private fun genView(paths: List<String>, cap: String): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = pill(glassFill(false), glassStroke(false), 18)
+            layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; topMargin = dp(6) }
+        }
+        val w = resources.displayMetrics.widthPixels
+        val side = if (paths.size == 1) (w * 0.72).toInt() else (w * 0.37).toInt()
+        paths.chunked(2).forEach { pair ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEach { p -> r.addView(genImage(p, side), LinearLayout.LayoutParams(side, WRAP).apply { marginEnd = dp(4); bottomMargin = dp(4) }) }
+            box.addView(r)
+        }
+        if (cap.isNotBlank()) box.addView(TextView(this).apply { text = cap; textSize = 14f; setTextColor(TXT); setPadding(dp(4), dp(4), dp(4), 0); maxWidth = (w * 0.74).toInt() })
+        return box
+    }
+
+    private fun sendImageEdit(q: String) {
+        ChatLog.continueNext = true
+        ChatLog.add(this, true, q); render(); send(q, webMode)
+    }
+
+    private fun editPromptDialog() {
+        val cur = try { org.json.JSONObject(ConvStore.lastImageMeta(this) ?: "{}").optString("p", "") } catch (e: Exception) { "" }
+        val et = EditText(this).apply { setText(cur); setTextColor(TXT); setPadding(dp(20), dp(12), dp(20), dp(12)); minLines = 3 }
+        android.app.AlertDialog.Builder(this).setTitle("Picture description").setView(et)
+            .setPositiveButton("Redraw") { _, _ -> val p = et.text.toString().trim(); if (p.isNotEmpty()) sendImageEdit("Redraw with this prompt: " + p) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun genActions(paths: List<String>): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; topMargin = dp(4) }
+        }
+        fun act(label: String, f: () -> Unit) {
+            row.addView(TextView(this).apply {
+                text = label; textSize = 13f; setTextColor(ACC); setPadding(dp(12), dp(8), dp(12), dp(8)); isClickable = true
+                background = pill(0x33000000, 0x88A8B8FF.toInt(), 16)
+                setOnClickListener { f() }
+            }, lp(WRAP, WRAP).apply { marginEnd = dp(6) })
+        }
+        act("↻ Another") { sendImageEdit("Another variation") }
+        act("✎ Prompt") { editPromptDialog() }
+        act("Save") {
+            var saved = 0
+            paths.forEach { if (PaperWriter.saveToDownloads(this, it)) saved++ }
+            toast(if (saved > 0) "Saved $saved to Downloads/OMEN" else "Could not save here. Tap the picture to open it.")
+        }
+        act("Share") { PaperWriter.share(this, paths[0]) }
+        return row
+    }
+
     private fun paperView(t: String): View {
         val parts = t.removePrefix("\u0003PAPER:").split("|", limit = 2)
         val path = parts[0]; val title = parts.getOrElse(1) { "Research paper" }
@@ -672,6 +733,7 @@ class MainActivity : Activity() {
         val end = t.indexOf('\u0001', 1)
         val head = t.substring(1, end); val cap = t.substring(end + 1)
         val paths = head.substringAfter(':').split('|').filter { it.isNotBlank() }
+        if (head.startsWith("GEN:")) return genView(paths, cap)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8))
             background = pill(glassFill(user), glassStroke(user), 18)
@@ -702,9 +764,12 @@ class MainActivity : Activity() {
         chat.removeAllViews()
         val items = ChatLog.all(this)
         if (items.isEmpty()) chat.addView(bubble("Say “Hey Omen” from any app once I am awake, or type below. Tap + for photos, files and more.", false))
+        val lastGen = items.indexOfLast { it.second.startsWith("\u0001GEN:") }
         items.forEachIndexed { idx, m ->
+            if (m.second.startsWith("\u0004")) return@forEachIndexed   // hidden picture details
             if (m.second.startsWith("\u0002") && idx != items.lastIndex) return@forEachIndexed   // only the newest suggestions stay
             chat.addView(bubbleView(m.second, m.first))
+            if (idx == lastGen) chat.addView(genActions(m.second.substring(1, m.second.indexOf('\u0001', 1)).substringAfter(':').split('|').filter { it.isNotBlank() }))
         }
         val n = chat.childCount
         if (shownCount > n) shownCount = 0

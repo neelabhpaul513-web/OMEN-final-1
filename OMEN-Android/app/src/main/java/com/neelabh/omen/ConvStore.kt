@@ -103,7 +103,7 @@ object ConvStore {
         if (user && entry.optString("q").isEmpty()) {
             val q = plain(text); entry.put("q", q.take(500)); entry.put("ty", type ?: HistoryStore.typeOf(q))
         }
-        if (!user && !text.startsWith("\u0002") && !text.startsWith("\u0003") && !statusLine(text)) entry.put("p", plain(text).take(160))
+        if (!user && !text.startsWith("\u0002") && !text.startsWith("\u0003") && !text.startsWith("\u0004") && !statusLine(text)) entry.put("p", plain(text).take(160))
         if (ix.length() > MAX_CHATS) {
             val items = (0 until ix.length()).map { ix.getJSONObject(it) }.sortedBy { it.optLong("u") }
             val drop = items.take(items.size - MAX_CHATS)
@@ -130,7 +130,7 @@ object ConvStore {
         var i = m.size - 1
         while (i >= 0) {
             val (user, t) = m[i]
-            if (!user && t.length > 20 && !t.startsWith("\u0001") && !t.startsWith("\u0002") && !t.startsWith("\u0003") && !statusLine(t) && !t.startsWith("File ready:")) {
+            if (!user && t.length > 20 && !t.startsWith("\u0001") && !t.startsWith("\u0002") && !t.startsWith("\u0003") && !t.startsWith("\u0004") && !statusLine(t) && !t.startsWith("File ready:")) {
                 var j = i - 1
                 var q = ""
                 while (j >= 0) { if (m[j].first) { q = plain(m[j].second); break }; j-- }
@@ -139,6 +139,32 @@ object ConvStore {
             i--
         }
         return null
+    }
+
+    /** Details (prompt, shape, seed, model) of the newest picture made in the open chat. */
+    @Synchronized
+    fun lastImageMeta(c: Context): String? {
+        val m = messages(c)
+        for (i in m.indices.reversed()) {
+            val t = m[i].second
+            if (!m[i].first && t.startsWith("\u0004IMG:")) return t.removePrefix("\u0004IMG:")
+        }
+        return null
+    }
+
+    /** True when the newest answer in this chat is a picture, so "make it darker" means "change that picture". */
+    @Synchronized
+    fun imageEditContext(c: Context): Boolean {
+        val m = messages(c)
+        var i = m.size - 1
+        if (i >= 0 && m[i].first) i--
+        while (i >= 0) {
+            val (user, t) = m[i]
+            if (user) return false
+            if (t.startsWith("\u0002") || statusLine(t)) { i--; continue }
+            return t.startsWith("\u0004IMG:")
+        }
+        return false
     }
 
     @Synchronized
@@ -158,7 +184,7 @@ object ConvStore {
         var q: String? = null
         for ((user, t) in messages(c)) {
             if (user) { q = if (t.startsWith("\u0001")) "[attachment] " + plain(t) else t }
-            else if (q != null && !t.startsWith("\u0001") && !t.startsWith("\u0002") && !t.startsWith("\u0003") && !statusLine(t)) { out.add(q to t.take(600)); q = null }
+            else if (q != null && !t.startsWith("\u0001") && !t.startsWith("\u0002") && !t.startsWith("\u0003") && !t.startsWith("\u0004") && !statusLine(t)) { out.add(q to t.take(600)); q = null }
         }
         return out.takeLast(8)
     }

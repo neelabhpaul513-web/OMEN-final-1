@@ -127,3 +127,10 @@ V22: FILES. Ask OMEN to make a PDF, Word document (.docx), PowerPoint (.pptx) or
  "make a docx file" / "convert this to pdf" with no topic turns the last answer in the chat into a file.
  "write a research paper on X as a pdf" gives the cited Word paper and a PDF copy.
  The file appears as a card: Open, Share, Save (to Downloads/OMEN). Files are built on the phone; only the content writing uses the AI.
+
+V23: PICTURES like ChatGPT / Gemini.
+ - Short requests are rewritten into a detailed picture description first (turn off in Settings > Image creation).
+ - The shape (portrait / landscape / square) is chosen from your words; pictures are shown uncropped; tap one to open it.
+ - Under each picture: Another (new variation), Prompt (see and edit the description, then redraw), Save, Share, plus ideas like "Make it anime style".
+ - Say "make it darker", "add a dragon", "same but at night" right after a picture and OMEN changes that picture.
+ - Free mode: shared Pollinations service (768 px, small logo, one picture about every 45 seconds). With a free Pollinations key (Settings > Image creation): 1024 to 1536 px, no logo, up to 4 variations, model choice (flux, gptimage, nanobanana...).
