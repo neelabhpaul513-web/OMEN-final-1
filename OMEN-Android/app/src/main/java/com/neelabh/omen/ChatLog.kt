@@ -6,39 +6,40 @@ import org.json.JSONObject
 
 /** Persistent chat transcript plus a separate, long-lived search/query history. */
 object ChatLog {
-    private const val MAX = 60
     @Volatile var version = 0
     /** Set by the screen/service just before add(user=true) to tag the next history entry (e.g. "Pharma research"). */
     @Volatile var pendingType = ""
+    /** Set by follow-up chips so the next question stays in the same chat. */
+    @Volatile var continueNext = false
+    /** Set by History's "Ask again": the chat screen sends this question in a fresh chat. */
+    @Volatile var pendingReask: String? = null
 
     @Synchronized
     fun add(c: Context, user: Boolean, text: String) {
-        val p = c.getSharedPreferences("omen", Context.MODE_PRIVATE)
-        val a = try { JSONArray(p.getString("chat", "[]")) } catch (e: Exception) { JSONArray() }
-        a.put(JSONObject().put("u", user).put("t", text))
-        val out = JSONArray()
-        for (i in maxOf(0, a.length() - MAX) until a.length()) out.put(a.get(i))
-        p.edit().putString("chat", out.toString()).apply()
+        var forced: String? = null
+        if (user) {
+            val per = c.getSharedPreferences("omen", Context.MODE_PRIVATE).getBoolean("newchat", true)
+            val isCommand = pendingType.isEmpty() && HistoryStore.typeOf(ConvStore.plain(text)) == "Command"
+            if (per && !continueNext && !isCommand && ConvStore.hasUserMessage(c)) ConvStore.newChat(c)   // every question gets its own chat
+            continueNext = false
+            forced = if (pendingType.isNotEmpty()) pendingType else null
+        }
+        ConvStore.add(c, user, text, forced)
         version++
         if (user) {
             QueryHistory.add(c, if (text.startsWith("\u0001")) text.substringAfter('\u0001').substringAfter('\u0001') else text)
-            HistoryStore.addQuery(c, text, if (pendingType.isNotEmpty()) pendingType else null); pendingType = ""
+            HistoryStore.addQuery(c, text, forced); pendingType = ""
         } else HistoryStore.setAnswer(c, text)
     }
 
-    @Synchronized
-    fun all(c: Context): List<Pair<Boolean, String>> {
-        val p = c.getSharedPreferences("omen", Context.MODE_PRIVATE)
-        val a = try { JSONArray(p.getString("chat", "[]")) } catch (e: Exception) { JSONArray() }
-        return (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getBoolean("u") to o.getString("t") } }
-    }
+    /** Messages of the chat that is on screen. */
+    @Synchronized fun all(c: Context): List<Pair<Boolean, String>> = ConvStore.messages(c)
 
-    /** Clears only the on-screen chat. Search history is kept. */
-    @Synchronized
-    fun clear(c: Context) {
-        c.getSharedPreferences("omen", Context.MODE_PRIVATE).edit().remove("chat").apply(); version++
-        try { java.io.File(c.filesDir, "img").deleteRecursively(); java.io.File(c.filesDir, "chat_images").deleteRecursively() } catch (e: Exception) {}
-    }
+    /** "New chat": starts an empty screen. Earlier chats stay saved in History. */
+    @Synchronized fun newChat(c: Context) { ConvStore.newChat(c); version++ }
+    @Synchronized fun clear(c: Context) = newChat(c)
+    @Synchronized fun open(c: Context, id: String) { ConvStore.open(c, id); version++ }
+    @Synchronized fun deleteCurrent(c: Context) { ConvStore.currentId(c)?.let { ConvStore.delete(c, it) }; version++ }
 }
 
 object QueryHistory {

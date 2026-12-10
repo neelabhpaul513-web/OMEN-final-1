@@ -74,10 +74,24 @@ object HistoryStore {
         last.put("a", ans.take(6000)); save(c, a)
     }
 
+    fun retag(c: Context, type: String) { retagLocal(c, type); ConvStore.retag(c, type) }
+
     @Synchronized
-    fun retag(c: Context, type: String) {
+    private fun retagLocal(c: Context, type: String) {
         val a = load(c); if (a.length() == 0) return
         a.getJSONObject(a.length() - 1).put("ty", type); save(c, a)
+    }
+
+    /** Removes the log lines of a deleted chat (matching questions asked while that chat was active). */
+    @Synchronized
+    fun deleteQuestions(c: Context, qs: Set<String>, from: Long, to: Long) {
+        val a = load(c); val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i); val t = o.optLong("t")
+            if (t in from..to && o.optString("q") in qs) continue
+            out.put(o)
+        }
+        save(c, out)
     }
 
     @Synchronized

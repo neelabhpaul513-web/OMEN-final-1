@@ -186,7 +186,7 @@ class MainActivity : Activity() {
         buildDrawer(root)
         setContentView(root)
         setWebMode(false); updateAction(); render(); refresh()
-        if (Access.key(this@MainActivity).isBlank()) { toast("Add your Groq key in Settings"); startActivity(Intent(this, SettingsActivity::class.java)) }
+        if (prefs.getString("key", "").isNullOrBlank()) { toast("Add your Groq key in Settings"); startActivity(Intent(this, SettingsActivity::class.java)) }
         handleIntent(intent)
     }
 
@@ -216,7 +216,10 @@ class MainActivity : Activity() {
     }
     override fun onDestroy() { super.onDestroy(); wind.release() }
     override fun onStop() { super.onStop(); visible = false; wind.holdNow(); try { unregisterReceiver(uiRx) } catch (e: Exception) {} }
-    override fun onResume() { super.onResume(); AlarmReceiver.rt?.stop(); refresh() }
+    override fun onResume() {
+        super.onResume(); AlarmReceiver.rt?.stop(); refresh(); render()
+        ChatLog.pendingReask?.let { ChatLog.pendingReask = null; reask(it) }
+    }
     override fun onBackPressed() { if (drawerRoot.visibility == View.VISIBLE) closeDrawer() else super.onBackPressed() }
 
     // ---------- drawer (Claude-style) ----------
@@ -242,7 +245,7 @@ class MainActivity : Activity() {
         nav(R.drawable.ic_attach, "Share a file") { closeDrawer(); pickDocument() }
         nav(R.drawable.ic_gear, "Settings") { closeDrawer(); startActivity(Intent(this, SettingsActivity::class.java)) }
         panel.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, lp(MATCH, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(14) })
-        panel.addView(TextView(this).apply { text = "Recents"; textSize = 16f; setTextColor(MUT); setPadding(dp(6), 0, 0, dp(6)) })
+        panel.addView(TextView(this).apply { text = "Chats"; textSize = 16f; setTextColor(MUT); setPadding(dp(6), 0, 0, dp(6)) })
         histEmpty = TextView(this).apply { text = "Nothing here yet."; textSize = 15f; setTextColor(0xFF6E6E76.toInt()); setPadding(dp(6), dp(8), 0, 0) }
         panel.addView(histEmpty)
         histList = ListView(this).apply { divider = null; dividerHeight = 0; isVerticalScrollBarEnabled = false; setSelector(ColorDrawable(0x22FFFFFF)) }
@@ -266,7 +269,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshHistory() {
-        val h = HistoryStore.all(this).take(40)
+        val h = ConvStore.list(this).take(40)
         histEmpty.visibility = if (h.isEmpty()) View.VISIBLE else View.GONE
         histList.adapter = object : BaseAdapter() {
             override fun getCount() = h.size
@@ -279,7 +282,13 @@ class MainActivity : Activity() {
                     lp(0, WRAP).apply { weight = 1f; marginStart = dp(16) })
             }
         }
-        histList.setOnItemClickListener { _, _, pos, _ -> input.setText(h[pos].q); input.setSelection(input.text.length); closeDrawer() }
+        histList.setOnItemClickListener { _, _, pos, _ -> ChatLog.open(this, h[pos].id); render(); closeDrawer() }
+        histList.setOnItemLongClickListener { _, _, pos, _ ->
+            android.app.AlertDialog.Builder(this).setTitle("Delete this chat?").setMessage(h[pos].q.take(100))
+                .setPositiveButton("Delete") { _, _ -> ConvStore.delete(this, h[pos].id); ChatLog.version++; render(); refreshHistory() }
+                .setNegativeButton("Cancel", null).show()
+            true
+        }
     }
 
     private fun openDrawer() {
@@ -530,7 +539,7 @@ class MainActivity : Activity() {
     }
 
     private fun sendPhotos(mode: String, typed: String) {
-        val key = Access.key(this@MainActivity)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) { toast("Add your Groq key in Settings first"); return }
         val files = pendingImages.toList(); val docs = pendingDocs.toList()
         if (files.isEmpty()) return
@@ -556,7 +565,7 @@ class MainActivity : Activity() {
     }
 
     private fun sendDocs(mode: String, typed: String) {
-        val key = Access.key(this@MainActivity)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) { toast("Add your Groq key in Settings first"); return }
         val docs = pendingDocs.toList()
         if (docs.isEmpty()) return
@@ -592,13 +601,29 @@ class MainActivity : Activity() {
         text = t; textSize = 15f; setTextColor(TXT); setShadowLayer(6f, 0f, 1f, 0xDD000000.toInt())
         Linkify.addLinks(this, Linkify.WEB_URLS); movementMethod = LinkMovementMethod.getInstance(); setLinkTextColor(ACC)
         setOnLongClickListener { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("OMEN", t)); toast("Copied"); true }
+        if (user) setOnClickListener { reaskDialog(t) }
         setPadding(dp(14), dp(10), dp(14), dp(10))
         maxWidth = (resources.displayMetrics.widthPixels * 0.8).toInt()
         background = pill(glassFill(user), glassStroke(user), 18)
         layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = if (user) Gravity.END else Gravity.START; topMargin = dp(6) }
     }
 
+    /** Asks the same question again in a brand-new chat; the old chat stays saved. */
+    private fun reask(q: String) {
+        ChatLog.newChat(this)
+        if (pharmaMode) ChatLog.pendingType = "Pharma research"
+        ChatLog.add(this, true, q); render(); send(q, webMode)
+    }
+
+    private fun reaskDialog(q: String) {
+        android.app.AlertDialog.Builder(this).setTitle("Ask this again?").setMessage(q.take(160))
+            .setPositiveButton("Ask again (new chat)") { _, _ -> reask(q) }
+            .setNeutralButton("Copy") { _, _ -> (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("OMEN", q)); toast("Copied") }
+            .setNegativeButton("Cancel", null).show()
+    }
+
     private fun askFollow(q: String) {
+        ChatLog.continueNext = true   // follow-up chips stay in the same chat
         if (pharmaMode) ChatLog.pendingType = "Pharma research"
         ChatLog.add(this, true, q); render(); send(q, webMode)
     }

@@ -66,8 +66,7 @@ class SettingsActivity : Activity() {
         // --- AI ---
         header("AI brain (Groq)")
         val ai = card(); body.addView(ai)
-        text(ai, if (Config.PROXY_URL.isNotBlank()) "Free service is built in, so no key is needed. Add your own Groq key below only if you want your own, higher limits." else "Add your free Groq key below (console.groq.com).", 12f, MUT)
-        val key = EditText(this).apply { hint = if (Config.PROXY_URL.isNotBlank()) "Your own Groq key (optional)" else "Groq API key (gsk_...)"; setText(prefs.getString("key", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT) }
+        val key = EditText(this).apply { hint = "Groq API key (gsk_...)"; setText(prefs.getString("key", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT) }
         ai.addView(key)
         button(ai, "Save and test key") {
             val k = key.text.toString().trim(); prefs.edit().putString("key", k).apply()
@@ -109,6 +108,7 @@ class SettingsActivity : Activity() {
         val look = card(); body.addView(look)
         toggle(look, "Animated wind background", "Black wind-wave video behind the chat. Turn off to save battery.", "wind", true)
         toggle(look, "Suggest follow-up questions", "Three tappable questions under each answer (uses one small extra request).", "followups", true)
+        toggle(look, "New chat for every question", "Each question opens its own saved chat in History. Turn off to keep talking in one chat.", "newchat", true)
         look.addView(TextView(this).apply { text = "Chat bubble opacity (lower = more transparent)"; textSize = 14f; setTextColor(TXT); setPadding(0, dp(8), 0, 0) })
         look.addView(SeekBar(this).apply {
             max = 80; progress = prefs.getInt("glass", 28)
@@ -126,8 +126,12 @@ class SettingsActivity : Activity() {
         // --- data ---
         header("Data")
         val data = card(); body.addView(data)
-        button(data, "Clear current chat") { ChatLog.clear(this); toast("Chat cleared") }
-        button(data, "Clear history (Recents)") { QueryHistory.clear(this); HistoryStore.clear(this); toast("History cleared") }
+        button(data, "Delete current chat") { ChatLog.deleteCurrent(this); toast("Chat deleted") }
+        button(data, "Delete ALL chats and history") {
+            android.app.AlertDialog.Builder(this).setTitle("Delete everything?").setMessage("Every saved chat, question and answer will be deleted. This cannot be undone.")
+                .setPositiveButton("Delete all") { _, _ -> QueryHistory.clear(this); HistoryStore.clear(this); ConvStore.clearAll(this); ChatLog.version++; toast("All chats deleted") }
+                .setNegativeButton("Cancel", null).show()
+        }
         button(data, "Clear notes") { prefs.edit().remove("notes").apply(); toast("Notes cleared") }
 
         header("About")

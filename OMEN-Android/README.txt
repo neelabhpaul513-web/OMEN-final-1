@@ -112,4 +112,9 @@ V18:
   Results (clinical evidence, trial landscape, safety/regulatory), Discussion, Limitations, Conclusion, two tables and numbered references, then checks citations.
   A card appears with Open (.docx) and Share: the Word file is editable. Takes a few minutes (it paces itself around Groq limits). Also a button in Dashboards > Pharma Research.
 
-V19: FREE SERVICE FOR NEW USERS. With Config.PROXY_URL set (see omen-proxy/SETUP.txt) the app works with no key; a personal key in Settings overrides it. Leave PROXY_URL empty to keep the old key-only behaviour.
+V20: CHATS. Every question opens its own chat screen, saved in History until you delete it (Settings > "New chat for every question" can be turned off).
+ - Tap a chat in History or in the side menu (Chats) to reopen it and carry on; the assistant remembers that chat only.
+ - "Ask again": tap one of your own question bubbles, or use "Ask again" in History. It opens a NEW chat, the old one stays.
+ - Follow-up chips stay in the same chat. Commands (alarms, calls, torch...) do not open a new chat.
+ - Delete: long-press a chat in the side menu, or Delete in History, or Settings > Delete current chat / Delete ALL.
+ - Earlier questions from before this update are converted into saved chats on first start.

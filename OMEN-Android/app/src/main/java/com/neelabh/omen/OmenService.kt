@@ -49,6 +49,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     private var typedMode = false
     private val pending = mutableListOf<Pair<String, Boolean>>()
     private val history = mutableListOf<Pair<String, String>>()
+    private var ctxChat: String? = "?"
     private val wake = Regex("\\b(omen|oman|owen|ohmen|o men|oh men|amen|omin|omn|ommen|aumen|ooman|aman|amaan|ahmen|aaman|ohman|(?:hey|hi|ok|okay) (?:women|woman)|^(?:women|woman))\\b")
     private val cmdVerb = Regex("^(open|launch|call|dial|phone|set|search|look up|google|research|message|whatsapp|text|sms|timer|alarm|remind|show|play|pause|resume|next|skip|navigate|directions|flashlight|torch|volume|mute|unmute|note|take a note|read|generate|create|make|draw|imagine|goodbye|answer|decline|what|who|when|where|why|how|tell|weather|news|find)\\b")
     @Volatile private var lastCb = 0L
@@ -281,7 +282,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun searchWeb(q: String) {
-        val key = Access.key(this@OmenService)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         ChatLog.add(this, false, "Searching the web…"); ui("thinking")
         val r = Brain.researchRefs(key, q); showResearch(r); followUp(q, r.text)
@@ -290,7 +291,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     /** Three tappable follow-up questions under the answer (not spoken). */
     private fun followUp(q: String, a: String) {
         if (!prefs.getBoolean("followups", true) || a.isBlank()) return
-        val key = Access.key(this@OmenService)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return
         try {
             val f = Brain.followUps(key, q, a)
@@ -300,7 +301,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
 
     /** Full research paper on any topic: written section by section, saved as a Word file. */
     private fun paperFlow(topic: String, q: String) {
-        val key = Access.key(this@OmenService)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         HistoryStore.retag(this, "Research paper")
         ChatLog.add(this, false, "Writing your research paper on $topic. This takes a few minutes. You can leave the app open or switch away…")
@@ -320,7 +321,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun readLink(url: String, task: String) {
-        val key = Access.key(this@OmenService)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         ChatLog.add(this, false, "Reading the page…"); ui("thinking")
         val r = Brain.askAboutPage(key, url, task); showResearch(r); followUp(task, r.text)
@@ -347,7 +348,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
 
     /** Pharmaceutical research: full cited brief, or a molecular tool (structure, ADMET, targets, docking prep, screening). */
     private fun pharmaSearch(q: String) {
-        val key = Access.key(this@OmenService)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         PaperWriter.topicOf(q)?.let { return paperFlow(it, q) }
         val cmd = Pharma.isCommand(q.trim().lowercase())
@@ -454,8 +455,15 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
         else if (searchFallback || looksLikeQuestion(t)) searchWeb(c) else ai(c)
     }
 
+    /** The assistant remembers only the chat that is open: switching chats swaps its memory. */
+    private fun syncContext() {
+        val id = ConvStore.currentId(this)
+        if (id == ctxChat) return
+        ctxChat = id; history.clear(); history.addAll(ConvStore.pairs(this))
+    }
+
     private fun ai(q: String) {
-        val key = Access.key(this@OmenService)
+        val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) return say("Give me your Groq key in the settings.")
         val facts = prefs.getStringSet("facts", emptySet()) ?: emptySet()
         val sys = "You are OMEN, a calm, shadowy, loyal personal assistant inspired by the Valorant character. Speak in short, low-key, slightly mysterious sentences; never long. " +
@@ -463,6 +471,7 @@ class OmenService : Service(), TextToSpeech.OnInitListener {
             "Use tools for alarms, timers, opening apps, WhatsApp or SMS messages, calls, remembering user facts, and web research on any factual or current question. " +
             "For chit-chat or jokes answer directly in under 40 words, plain text. Reply in the user's language (English or Hinglish)."
         val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", sys))
+        syncContext()
         history.takeLast(8).forEach {
             msgs.put(JSONObject().put("role", "user").put("content", it.first))
             msgs.put(JSONObject().put("role", "assistant").put("content", it.second))
