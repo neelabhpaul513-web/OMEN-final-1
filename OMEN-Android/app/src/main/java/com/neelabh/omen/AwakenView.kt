@@ -48,7 +48,7 @@ class AwakenView(c: Context) : View(c) {
         val rad = rect.height() / 2
         val pulse = 0.5f + 0.5f * sin(t * (if (awake) 1.6f else 2.6f))
 
-        val glow = ColorUtils.blendARGB(0xFFA8B8FF.toInt(), 0xFFFF8A9A.toInt(), mix)
+        val glow = ColorUtils.blendARGB(0xFFC6A15B.toInt(), 0xFFFF8A9A.toInt(), mix)
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d
         for (k in 1..3) {
             val a = ((70 - k * 18) * (0.4f + 0.6f * pulse)).toInt().coerceIn(0, 255)

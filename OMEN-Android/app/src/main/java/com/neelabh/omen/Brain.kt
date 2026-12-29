@@ -35,10 +35,67 @@ object Brain {
         return d
     }
 
+    private fun provider(key: String): String = when {
+        key.startsWith("AIza") -> "gemini"
+        key.startsWith("sk-ant-") -> "claude"
+        key.startsWith("sk-") -> "openai"
+        else -> "groq"
+    }
+
     fun load(key: String) {
+        when (provider(key)) {
+            "gemini" -> { models = listOf("gemini-2.5-flash", "gemini-2.5-pro"); brain = models.first(); web = ""; return }
+            "claude" -> { models = listOf("claude-sonnet-4-20250514", "claude-3-7-sonnet-latest"); brain = models.first(); web = ""; return }
+            "openai" -> { models = listOf("gpt-4.1-mini", "gpt-4.1"); brain = models.first(); web = ""; return }
+        }
         val d = http("GET", "/models", key, null).getJSONArray("data")
         models = (0 until d.length()).map { d.getJSONObject(it).getString("id") }
         pick()
+    }
+
+    private fun compatibleChat(key: String, msgs: JSONArray, maxTokens: Int): JSONObject {
+        val p = provider(key)
+        val model = brain.ifBlank { when (p) { "gemini" -> "gemini-2.5-flash"; "claude" -> "claude-sonnet-4-20250514"; "openai" -> "gpt-4.1-mini"; else -> pref.first() } }
+        if (p == "openai") {
+            val b = JSONObject().put("model", model).put("messages", msgs).put("max_tokens", maxTokens)
+            return JSONObject().put("content", txt(httpAt("https://api.openai.com/v1/chat/completions", key, b).getJSONArray("choices").getJSONObject(0).getJSONObject("message")))
+        }
+        if (p == "gemini") {
+            val contents = JSONArray(); var system = ""
+            for (i in 0 until msgs.length()) {
+                val m = msgs.getJSONObject(i); val role = m.optString("role")
+                if (role == "system") { system += m.optString("content") + "\n"; continue }
+                contents.put(JSONObject().put("role", if (role == "assistant") "model" else "user").put("parts", JSONArray().put(JSONObject().put("text", m.optString("content")))))
+            }
+            val b = JSONObject().put("contents", contents).put("generationConfig", JSONObject().put("maxOutputTokens", maxTokens))
+            if (system.isNotBlank()) b.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            val out = httpAt("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key", "", b)
+            val text = out.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).optString("text")
+            return JSONObject().put("content", text)
+        }
+        if (p == "claude") {
+            val content = JSONArray(); var system = ""
+            for (i in 0 until msgs.length()) { val m = msgs.getJSONObject(i); if (m.optString("role") == "system") system += m.optString("content") + "\n" else content.put(JSONObject().put("role", if (m.optString("role") == "assistant") "assistant" else "user").put("content", m.optString("content"))) }
+            val b = JSONObject().put("model", model).put("max_tokens", maxTokens).put("messages", content)
+            if (system.isNotBlank()) b.put("system", system)
+            val out = httpAt("https://api.anthropic.com/v1/messages", key, b, true)
+            val blocks = out.getJSONArray("content"); val text = (0 until blocks.length()).map { blocks.getJSONObject(it).optString("text") }.joinToString("\n")
+            return JSONObject().put("content", text)
+        }
+        throw Exception("Unsupported AI provider")
+    }
+
+    private fun httpAt(url: String, key: String, body: JSONObject, anthropic: Boolean = false): JSONObject {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "OMEN/1.0")
+        if (anthropic) { c.setRequestProperty("x-api-key", key); c.setRequestProperty("anthropic-version", "2023-06-01") }
+        else if (key.isNotBlank()) c.setRequestProperty("Authorization", "Bearer $key")
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        val result = JSONObject(stream.bufferedReader().use { it.readText() })
+        if (c.responseCode !in 200..299) throw Exception(result.optJSONObject("error")?.optString("message") ?: result.optString("message", "AI provider error (${c.responseCode})"))
+        return result
     }
 
     private fun pick() {
@@ -53,6 +110,7 @@ object Brain {
     fun clean(s: String) = s.replace(Regex("[*#_`]"), "").trim()
 
     fun chat(key: String, msgs: JSONArray, tools: JSONArray?, maxTokens: Int = 500): JSONObject {
+        if (provider(key) != "groq") return compatibleChat(key, msgs, maxTokens)
         for (i in 0 until 6) {
             if (brain.isEmpty()) load(key)
             val m = brain
@@ -70,6 +128,16 @@ object Brain {
     }
 
     fun research(key: String, q: String): String {
+        // Groq's compound/browser-search models are provider-specific. For Gemini,
+        // OpenAI and Claude, use their supported chat endpoint instead of sending
+        // the request to api.groq.com with a foreign provider key.
+        if (provider(key) != "groq") {
+            if (models.isEmpty()) load(key)
+            val msgs = JSONArray()
+                .put(JSONObject().put("role", "system").put("content", "You are OMEN, a careful research assistant. Answer clearly and distinguish known facts from uncertainty. Live web search is not available in this provider fallback."))
+                .put(JSONObject().put("role", "user").put("content", q))
+            return clean(txt(chat(key, msgs, null, 1200))) + "\nLive web search is not enabled for this provider connection."
+        }
         if (models.isEmpty()) load(key)
         val msgs = JSONArray()
             .put(JSONObject().put("role", "system").put("content", "You are OMEN, a calm shadowy research assistant. Search the web, then answer in plain spoken text under 120 words. No markdown, lists or links."))

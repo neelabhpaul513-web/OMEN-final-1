@@ -25,12 +25,12 @@ object Ui {
         addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
     fun alpha(color: Int, a: Int): Int = (a shl 24) or (color and 0xFFFFFF)
-    val BG = 0xFF0E0E11.toInt()
-    val CARD = 0xFF1B1B1F.toInt()
-    val ACC = 0xFFA8B8FF.toInt()
-    val MUT = 0xFF9A9AA2.toInt()
-    val TXT = 0xFFEDEBE6.toInt()
-    val OK = 0xFF7CFFB2.toInt()
+    val BG = 0xFF100E0B.toInt()
+    val CARD = 0xFF211B14.toInt()
+    val ACC = 0xFFC6A15B.toInt()
+    val MUT = 0xFFAA9B84.toInt()
+    val TXT = 0xFFF2E9D8.toInt()
+    val OK = 0xFFB8A06A.toInt()
     val BAD = 0xFFFF8A9A.toInt()
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density).toInt()
     fun pill(c: Context, fill: Int, stroke: Int, r: Int) = GradientDrawable().apply { cornerRadius = dp(c, r).toFloat(); setColor(fill); setStroke(dp(c, 1), stroke) }
@@ -138,14 +138,14 @@ class NeonBackground(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t = 0f
     private var last = 0L
-    private val cols = intArrayOf(0xFF5C6BFF.toInt(), 0xFFB05CFF.toInt(), 0xFF2CC9B5.toInt())
+    private val cols = intArrayOf(0xFFC6A15B.toInt(), 0xFF76552D.toInt(), 0xFFB99B6B.toInt())
     private val rnd = java.util.Random(11)
     private val dots = List(40) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat(), 0.4f + rnd.nextFloat()) }
 
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val now = System.nanoTime(); val dt = if (last == 0L) 0.05f else minOf(0.1f, (now - last) / 1e9f); last = now; t += dt * 0.35f
-        cv.drawColor(0xFF07070C.toInt())
+        cv.drawColor(0xFF100E0B.toInt())
         for (i in 0 until 3) {
             val cx = w * (0.5f + 0.4f * sin(t * (0.7f + i * 0.31f) + i * 2.1f))
             val cy = h * (0.35f + 0.3f * cos(t * (0.5f + i * 0.27f) + i))
@@ -155,7 +155,7 @@ class NeonBackground(c: Context) : View(c) {
         }
         p.shader = null
         for (d in dots) {
-            p.color = Color.argb((40 + 60 * d[2]).toInt(), 200, 215, 255)
+            p.color = Color.argb((24 + 36 * d[2]).toInt(), 218, 190, 137)
             cv.drawCircle(d[0] * w, ((d[1] + t * 0.01f * d[2]) % 1f) * h, 1.2f + d[2] * 1.4f, p)
         }
         postInvalidateDelayed(50)

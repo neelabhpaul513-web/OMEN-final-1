@@ -20,9 +20,9 @@ import java.util.Date
 
 /** Every chat is saved here as its own conversation until you delete it. Tap one to reopen it. */
 class HistoryActivity : Activity() {
-    private val ACC = 0xFFA8B8FF.toInt()
-    private val MUT = 0xFF9A9AA2.toInt()
-    private val TXT = 0xFFEDEBE6.toInt()
+    private val ACC = 0xFFC6A15B.toInt()
+    private val MUT = 0xFFAA9B84.toInt()
+    private val TXT = 0xFFF2E9D8.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private val TYPES = listOf("All", "Research paper", "Pharma research", "Web search", "Image search", "Image creation", "Photo search", "Photo", "Document", "File", "Chat", "Command")
@@ -40,7 +40,7 @@ class HistoryActivity : Activity() {
     private fun pill(fill: Int, stroke: Int, r: Int) = GradientDrawable().apply { cornerRadius = dp(r).toFloat(); setColor(fill); setStroke(dp(1), stroke) }
     private fun typeColor(t: String) = when (t) {
         "Pharma research" -> 0xFFFF7A90.toInt(); "Research paper" -> 0xFFFFC14D.toInt(); "Web search" -> 0xFF5C8DFF.toInt(); "Image search" -> 0xFF8A6CFF.toInt(); "Image creation" -> 0xFFC76CFF.toInt()
-        "Photo search", "Photo" -> 0xFF3CC9A8.toInt(); "Document" -> 0xFFE0A93C.toInt(); "Command" -> 0xFF9A9AA2.toInt(); "File" -> 0xFF4DD0E1.toInt(); else -> 0xFF6C7BD8.toInt()
+        "Photo search", "Photo" -> 0xFF3CC9A8.toInt(); "Document" -> 0xFFE0A93C.toInt(); "Command" -> 0xFFAA9B84.toInt(); "File" -> 0xFF4DD0E1.toInt(); else -> 0xFF6C7BD8.toInt()
     }
 
     private fun dayLabel(t: Long): String {

@@ -35,10 +35,10 @@ import java.io.File
 class MainActivity : Activity() {
     companion object { @Volatile var visible = false }
 
-    private val ACC = 0xFFA8B8FF.toInt()
-    private val MUT = 0xFF9A9AA2.toInt()
-    private val TXT = 0xFFEDEBE6.toInt()
-    private val INK = 0xFF111114.toInt()
+    private val ACC = 0xFFC6A15B.toInt()
+    private val MUT = 0xFFAA9B84.toInt()
+    private val TXT = 0xFFF2E9D8.toInt()
+    private val INK = 0xFF17120C.toInt()
     private val perms = Perms.list()
 
     private lateinit var view: OmenView
@@ -177,7 +177,7 @@ class MainActivity : Activity() {
         // top bar: menu (left), wordmark, awaken power button (right)
         val topBar = FrameLayout(this)
         topBar.addView(circleBtn(R.drawable.ic_menu, "Menu", 0x66101018) { openDrawer() }, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START or Gravity.CENTER_VERTICAL))
-        val title = ImageView(this).apply { setImageResource(R.drawable.omen_wordmark); setColorFilter(0xFFC9D4F0.toInt()); adjustViewBounds = true }
+        val title = ImageView(this).apply { setImageResource(R.drawable.omen_wordmark); setColorFilter(0xFFC6A15B.toInt()); adjustViewBounds = true }
         topBar.addView(title, FrameLayout.LayoutParams(dp(104), WRAP, Gravity.CENTER))
         power = AwakenView(this).apply { compact = true; onToggle = { toggle() } }
         topBar.addView(power, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
@@ -186,7 +186,9 @@ class MainActivity : Activity() {
         buildDrawer(root)
         setContentView(root)
         setWebMode(false); updateAction(); render(); refresh()
-        if (prefs.getString("key", "").isNullOrBlank()) { toast("Add your Groq key in Settings"); startActivity(Intent(this, SettingsActivity::class.java)) }
+        val configuredProvider = prefs.getString("ai_provider", "") ?: ""
+        val configuredKey = if (configuredProvider.isBlank()) prefs.getString("key", "") else prefs.getString("api_$configuredProvider", prefs.getString("key", ""))
+        if (configuredKey.isNullOrBlank()) { toast("Connect an AI provider in Settings"); startActivity(Intent(this, SettingsActivity::class.java)) }
         handleIntent(intent)
     }
 
@@ -231,7 +233,7 @@ class MainActivity : Activity() {
         panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xF2111114.toInt()); setPadding(dp(18), dp(44), dp(18), dp(18)); isClickable = true }
         drawerRoot.addView(panel, FrameLayout.LayoutParams(panelW, MATCH))
 
-        panel.addView(ImageView(this).apply { setImageResource(R.drawable.omen_wordmark); setColorFilter(0xFFE6ECFF.toInt()); adjustViewBounds = true }, lp(dp(120), WRAP).apply { bottomMargin = dp(18) })
+        panel.addView(ImageView(this).apply { setImageResource(R.drawable.omen_wordmark); setColorFilter(0xFFC6A15B.toInt()); adjustViewBounds = true }, lp(dp(120), WRAP).apply { bottomMargin = dp(18) })
         fun nav(res: Int, label: String, f: () -> Unit) = panel.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(14), dp(6), dp(14)); isClickable = true
             addView(ImageView(context).apply { setImageDrawable(icon(res, MUT)) }, lp(dp(26), dp(26)))
@@ -540,7 +542,7 @@ class MainActivity : Activity() {
 
     private fun sendPhotos(mode: String, typed: String) {
         val key = prefs.getString("key", "") ?: ""
-        if (key.isBlank()) { toast("Add your Groq key in Settings first"); return }
+        if (key.isBlank()) { toast("Connect an AI provider in Settings first"); return }
         val files = pendingImages.toList(); val docs = pendingDocs.toList()
         if (files.isEmpty()) return
         val extra = if (docs.isEmpty()) "" else "\n\nAlso use this attached document text:\n" + docs.joinToString("\n\n") { it.first + ":\n" + it.second }.take(8000)
@@ -566,7 +568,7 @@ class MainActivity : Activity() {
 
     private fun sendDocs(mode: String, typed: String) {
         val key = prefs.getString("key", "") ?: ""
-        if (key.isBlank()) { toast("Add your Groq key in Settings first"); return }
+        if (key.isBlank()) { toast("Connect an AI provider in Settings first"); return }
         val docs = pendingDocs.toList()
         if (docs.isEmpty()) return
         val prompt = docPrompt(if (mode == "default") "summary" else mode, typed)

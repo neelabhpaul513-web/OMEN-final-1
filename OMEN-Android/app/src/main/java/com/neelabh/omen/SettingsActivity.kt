@@ -20,9 +20,9 @@ import androidx.core.content.ContextCompat
 
 /** Every setting lives here (like Claude's settings screen), not on the chat screen. */
 class SettingsActivity : Activity() {
-    private val ACC = 0xFFA8B8FF.toInt()
-    private val MUT = 0xFF9A9AA2.toInt()
-    private val TXT = 0xFFEDEBE6.toInt()
+    private val ACC = 0xFFC6A15B.toInt()
+    private val MUT = 0xFFAA9B84.toInt()
+    private val TXT = 0xFFF2E9D8.toInt()
     private val prefs by lazy { getSharedPreferences("omen", MODE_PRIVATE) }
     private lateinit var access: LinearLayout
     private lateinit var wakeInfo: TextView
@@ -35,7 +35,7 @@ class SettingsActivity : Activity() {
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8))
-        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xB3141420.toInt()); setStroke(dp(1), 0x44A8B8FF) }
+        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xB3141420.toInt()); setStroke(dp(1), 0x55C6A15B) }
     }
 
     override fun onCreate(b: Bundle?) {
@@ -63,18 +63,53 @@ class SettingsActivity : Activity() {
         }
         fun button(c: LinearLayout, t: String, f: () -> Unit) = c.addView(Button(this).apply { text = t; isAllCaps = false; setOnClickListener { f() } })
 
-        // --- AI ---
-        header("AI brain (Groq)")
+        // --- AI providers ---
+        header("AI providers")
         val ai = card(); body.addView(ai)
-        val key = EditText(this).apply { hint = "Groq API key (gsk_...)"; setText(prefs.getString("key", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT) }
-        ai.addView(key)
-        button(ai, "Save and test key") {
-            val k = key.text.toString().trim(); prefs.edit().putString("key", k).apply()
+        note(ai, "Choose an AI provider and save its key. Gemini is the recommended default. Keys are stored locally on this device; for a public release, connect a secure backend proxy instead of distributing provider secrets in the APK.")
+        val providers = listOf("Gemini", "OpenAI", "Claude", "Groq")
+        val providerIds = listOf("gemini", "openai", "claude", "groq")
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providers)
+        val savedProvider = prefs.getString("ai_provider", "gemini") ?: "gemini"
+        spinner.setSelection(providerIds.indexOf(savedProvider).coerceAtLeast(0))
+        ai.addView(spinner, lp(MATCH, WRAP))
+        val keyInput = EditText(this).apply {
+            hint = "Paste selected provider API key"; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(TXT); setHintTextColor(MUT)
+        }
+        ai.addView(keyInput)
+        fun loadProviderKey() {
+            val id = providerIds[spinner.selectedItemPosition.coerceIn(0, providerIds.lastIndex)]
+            keyInput.setText(prefs.getString("api_$id", if (id == savedProvider) prefs.getString("key", "") else ""))
+            keyInput.hint = when (id) { "gemini" -> "Gemini API key (AIza...)"; "openai" -> "OpenAI API key (sk-...)"; "claude" -> "Anthropic API key (sk-ant-...)"; else -> "Groq API key (gsk_...)" }
+        }
+        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) = loadProviderKey()
+        }
+        loadProviderKey()
+        button(ai, "Save and connect provider") {
+            val id = providerIds[spinner.selectedItemPosition.coerceIn(0, providerIds.lastIndex)]
+            val k = keyInput.text.toString().trim()
+            if (k.isBlank()) { toast("Enter an API key first"); return@button }
+            val valid = when (id) { "gemini" -> k.startsWith("AIza"); "openai" -> k.startsWith("sk-") && !k.startsWith("sk-ant-"); "claude" -> k.startsWith("sk-ant-"); else -> k.startsWith("gsk_") }
+            if (!valid) { toast("That key format does not match the selected provider"); return@button }
+            prefs.edit().putString("api_$id", k).putString("ai_provider", id).putString("key", k).apply()
             Brain.bad.clear(); Brain.models = emptyList(); Brain.brain = ""
             Thread {
-                try { Brain.load(k); runOnUiThread { Toast.makeText(this, "Connected. Brain: ${Brain.brain}. Search: ${Brain.web.ifEmpty { "not on this account" }}", Toast.LENGTH_LONG).show() } }
-                catch (e: Exception) { runOnUiThread { Toast.makeText(this, "Key problem: ${e.message}", Toast.LENGTH_LONG).show() } }
+                try {
+                    Brain.load(k)
+                    val ping = org.json.JSONArray().put(org.json.JSONObject().put("role", "user").put("content", "Reply with the single word Connected."))
+                    Brain.chat(k, ping, null, 20)
+                    runOnUiThread { Toast.makeText(this, "Connected to ${providers[providerIds.indexOf(id)]} · ${Brain.brain}", Toast.LENGTH_LONG).show() }
+                } catch (e: Exception) { runOnUiThread { Toast.makeText(this, "Connection failed: ${e.message}", Toast.LENGTH_LONG).show() } }
             }.start()
+        }
+        button(ai, "Use Gemini as default") {
+            val k = prefs.getString("api_gemini", "") ?: ""
+            if (k.isBlank()) toast("Add a Gemini key first") else { prefs.edit().putString("ai_provider", "gemini").putString("key", k).apply(); Brain.bad.clear(); Brain.models = emptyList(); Brain.brain = "gemini-2.5-flash"; Brain.web = ""; toast("Gemini selected") }
         }
         val nameBox = EditText(this).apply { hint = "Your name (shown in the menu)"; setText(prefs.getString("name", "")); isSingleLine = true; setTextColor(TXT); setHintTextColor(MUT) }
         ai.addView(nameBox)
@@ -168,7 +203,7 @@ class SettingsActivity : Activity() {
 
         header("About")
         val about = card(); body.addView(about)
-        note(about, "OMEN · native Android assistant · brain by Groq · offline wake word by Vosk")
+        note(about, "OMEN · native Android assistant · multi-provider AI · offline wake word by Vosk")
         setContentView(Ui.withBackground(this, page))
     }
 
