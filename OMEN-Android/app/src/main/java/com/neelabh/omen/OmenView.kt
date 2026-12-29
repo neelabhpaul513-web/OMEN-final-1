@@ -33,25 +33,8 @@ class OmenView(c: Context) : View(c) {
         val speed = when (state) { "idle" -> 0.5f; "listening" -> 1.1f; "thinking" -> 2.0f; else -> 1.5f }
         t += dt * speed
 
-        if (!compact && !transparentBg) {
-            p.shader = bg; p.style = Paint.Style.FILL
-            cv.drawRect(0f, 0f, w, h, p)
-            p.shader = null
-            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-            for (i in 0 until 6) {
-                val ph = t + i * 1.3f; val y = h * (0.1f + i * 0.15f)
-                path.reset(); path.moveTo(-40f, y)
-                path.cubicTo(w * 0.3f, y + sin(ph) * 120f, w * 0.65f, y - cos(ph * 0.8f) * 140f, w + 40f, y + sin(ph * 0.6f) * 90f)
-                p.strokeWidth = 40f + i * 8f; p.color = Color.argb(14 + i * 2, 141, 155, 184); cv.drawPath(path, p)
-                p.strokeWidth = 5f; p.color = Color.argb(34 + i * 5, 160, 175, 210); cv.drawPath(path, p)
-            }
-            p.style = Paint.Style.FILL
-            for (d in dots) {
-                val x = d[0] * w + sin(t * d[2] + d[3]) * 30f
-                val y = (((d[1] - t * 0.02f * d[2]) % 1f) + 1f) % 1f * h
-                p.color = Color.argb(70, 190, 205, 235); cv.drawCircle(x, y, d[3] * 0.6f, p)
-            }
-        }
+        // The chat surface stays clean and wave-free. Background styling is controlled
+        // by the user's Appearance preference; this view only draws OMEN's face.
 
         val cx = w / 2
         val cy = if (compact) h / 2 else h * 0.30f

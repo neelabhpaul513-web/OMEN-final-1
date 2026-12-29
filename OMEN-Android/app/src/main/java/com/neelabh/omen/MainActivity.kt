@@ -43,6 +43,7 @@ class MainActivity : Activity() {
 
     private lateinit var view: OmenView
     private lateinit var wind: WindVideoView
+    private lateinit var rootContainer: FrameLayout
     private lateinit var status: TextView
     private lateinit var chat: LinearLayout
     private lateinit var scroll: ScrollView
@@ -111,13 +112,16 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.statusBarColor = 0xFF05050B.toInt(); window.navigationBarColor = 0xFF07070E.toInt()
-        val root = FrameLayout(this).apply { setBackgroundColor(0xFF020205.toInt()) }
+        rootContainer = FrameLayout(this)
+        applyChatBackground()
+        val root = rootContainer
         wind = WindVideoView(this)
         root.addView(wind, FrameLayout.LayoutParams(MATCH, MATCH))
         view = OmenView(this); root.addView(view)
-        wind.wanted = prefs.getBoolean("wind", true)
+        wind.wanted = (prefs.getString("chat_bg", "plain") == "waves")
+        view.transparentBg = true
         wind.onReady = { runOnUiThread { view.transparentBg = true } }
-        wind.onFail = { runOnUiThread { view.transparentBg = false } }
+        wind.onFail = { runOnUiThread { view.transparentBg = true } }
 
         // chat column: transparent chat + Claude-style input card
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(72), dp(14), dp(10)) }
@@ -210,11 +214,19 @@ class MainActivity : Activity() {
         if (uris.isNotEmpty()) { addUris(uris); intent = Intent() }
     }
 
+    private fun applyChatBackground() {
+        rootContainer.background = when (prefs.getString("chat_bg", "plain")) {
+            "glow" -> GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF171421.toInt(), 0xFF080810.toInt(), 0xFF020205.toInt()))
+            else -> ColorDrawable(0xFF020205.toInt())
+        }
+    }
+
     override fun onStart() {
         super.onStart(); visible = true
+        applyChatBackground()
         ContextCompat.registerReceiver(this, uiRx, IntentFilter("com.neelabh.omen.UI"), ContextCompat.RECEIVER_NOT_EXPORTED)
         render(); refresh()
-        if (prefs.getBoolean("wind", true)) wind.playNow() else { wind.stopForGood(); view.transparentBg = false }
+        if ((prefs.getString("chat_bg", "plain") ?: "plain") == "waves") wind.playNow() else wind.stopForGood()
     }
     override fun onDestroy() { super.onDestroy(); wind.release() }
     override fun onStop() { super.onStop(); visible = false; wind.holdNow(); try { unregisterReceiver(uiRx) } catch (e: Exception) {} }

@@ -11,3 +11,9 @@ This source package includes targeted fixes to the uploaded multi-provider proje
 - API keys are still stored locally in Android SharedPreferences. Do not distribute a publisher's private API keys inside the APK. A production release needs a deployed backend proxy and server-side secrets.
 - Photo/vision analysis and some Groq-specific tool workflows may still require Groq. Provider support is not yet feature-parity across every OMEN tool.
 - The Android project has not been compiled in this environment; Gradle/Android SDK build validation is still required. Open this folder in Android Studio and run `:app:assembleDebug`.
+
+## Chat appearance and private AI connection update
+- The chat now opens with a plain dark background; the animated wave video is no longer enabled by default.
+- Settings > Appearance lets the user choose Plain dark, Soft glow, or Animated waves.
+- The OMEN face no longer paints its own wave lines, so selecting a clean background stays clean.
+- The AI connection screen uses generic wording and does not display provider names, model names, or API URLs in the app UI. Existing saved credentials continue to work.
