@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">VITRAXIS</string>
+    <string name="access_desc">Lets VITRAXIS press Send in WhatsApp after you ask it to message someone.</string>
+</resources>
